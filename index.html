@@ -113,6 +113,7 @@ h1{font-size:clamp(32px,6vw,54px);line-height:1.08;letter-spacing:-.045em;font-w
 <script>
 const $=id=>document.getElementById(id);
 let friend="NOVA",recognition=null,listening=false;
+let chatHistory=[];
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 function toast(message){const t=$("toast");t.textContent=message;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
 function showScreen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active")}
@@ -124,7 +125,7 @@ $("endBtn").addEventListener("click",()=>{stopListening();showScreen("welcome");
 function stopListening(){if(recognition){try{recognition.stop()}catch(e){}}listening=false;$("micBtn").innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>';setState("Your space is ready.");}
 function addMessage(text,who){const el=document.createElement("div");el.className="msg "+(who==="me"?"me":"");el.textContent=text;$("messages").appendChild(el);$("messages").scrollTop=$("messages").scrollHeight;}
 function speak(text){if(!("speechSynthesis"in window)){toast("Speech playback isn't supported in this browser.");return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=1;u.onstart=()=>setState(`${friend} is speaking…`,"speaking");u.onend=()=>setState("Your turn. I'm listening.");speechSynthesis.speak(u);}
-function handleHeard(text){if(!text.trim())return;$("transcript").textContent=`You: “${text}”`;addMessage(text,"me");const reply=`I heard you say: ${text}. Your voice connection is working. Connect an AI conversation backend to give ${friend} intelligent, personalized replies.`;addMessage(reply,"");speak(reply);}
+async function handleHeard(text){if(!text.trim())return;$("transcript").textContent=`You: “${text}”`;addMessage(text,"me");chatHistory.push({role:"user",content:text});setState(`${friend} is thinking…`);$("textInput").disabled=true;try{const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({friendName:friend,messages:chatHistory.slice(-20)})});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||"NOVA couldn't reply. Please try again.");if(!data.reply)throw new Error("NOVA returned an empty reply.");chatHistory.push({role:"assistant",content:data.reply});addMessage(data.reply,"");$("transcript").textContent=data.reply;speak(data.reply);}catch(err){chatHistory.pop();const message=err.message||"Connection problem.";addMessage(message,"");$("transcript").textContent=message;setState("I couldn't reply just now.");toast(message);}finally{$("textInput").disabled=false;$("onlineText").textContent="READY";}}
 function startListening(){
  if(!SpeechRecognition){toast("Voice input isn't available in this browser. Try Chrome, or use text chat.");$("transcript").textContent="Voice input isn't supported here. You can type below."; $("textPanel").classList.add("show");return}
  if(listening){stopListening();return}
