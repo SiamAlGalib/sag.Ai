@@ -8,7 +8,7 @@
 <style>
 :root{color-scheme:dark;--bg:#050507;--panel:#101014;--muted:#8d8d99;--text:#f6f5fb;--purple:#a56cff;--blue:#58b9ff;--green:#42e69a}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-body{min-height:100svh;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#11101b 0,#08080c 34%,#050507 72%)}
+body{min-height:100svh;overflow-x:hidden;overflow-y:auto;background:radial-gradient(ellipse at 50% 48%,#11101b 0,#08080c 34%,#050507 72%)}
 button,input{font:inherit}button{cursor:pointer}
 .app{min-height:100svh;display:flex;flex-direction:column;align-items:center;position:relative;padding:26px 24px 22px}
 .top{width:min(100%,1100px);display:flex;align-items:center;justify-content:space-between;z-index:2}
@@ -64,6 +64,7 @@ h1{font-size:clamp(32px,6vw,54px);line-height:1.08;letter-spacing:-.045em;font-w
 .toast.show{opacity:1}
 @media(max-width:600px){.app{padding:20px 18px 15px}.top{width:100%}.orb-wrap{height:42vh;min-height:270px}.orb{width:72vw;height:72vw;min-width:220px;min-height:220px}.bottom{font-size:10px}.sub{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+@media(max-height:820px){.orb-wrap{height:38vh;min-height:230px}.orb{width:min(38vh,340px);height:min(38vh,340px);min-width:200px;min-height:200px}.text-panel{margin-top:10px}.messages{max-height:90px}}
 </style>
 </head>
 <body>
