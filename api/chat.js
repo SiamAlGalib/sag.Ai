@@ -45,13 +45,27 @@ module.exports = async function handler(req, res) {
       if (upstream.status === 429) return res.status(503).json({ error: "The AI service is busy or the account usage limit has been reached. Try again shortly." });
       return res.status(502).json({ error: "NOVA couldn't reach the AI service. Please try again." });
     }
-    const output = typeof data.output_text === "string" ? data.output_text.trim() : "";
-    if (!output) return res.status(502).json({ error: "The AI returned an empty reply. Please try again." });
+    // The raw REST response may not include the SDK-only output_text helper.
+    // Read both shapes so NOVA works with the actual Responses API payload.
+    let output = typeof data.output_text === "string" ? data.output_text.trim() : "";
+    if (!output && Array.isArray(data.output)) {
+      output = data.output
+        .filter(item => item && item.type === "message" && Array.isArray(item.content))
+        .flatMap(item => item.content)
+        .filter(part => part && (part.type === "output_text" || part.type === "text") && typeof part.text === "string")
+        .map(part => part.text)
+        .join("\\n")
+        .trim();
+    }
+    if (!output) {
+      console.error("OpenAI response contained no text", data?.status || "unknown_status", data?.incomplete_details?.reason || "no_reason");
+      return res.status(502).json({ error: "The AI returned no text. Please try again.", code: "EMPTY_MODEL_OUTPUT" });
+    }
     let parsed;
     try { parsed = JSON.parse(output); } catch { parsed = null; }
     const reply = parsed && typeof parsed.reply === "string" ? parsed.reply.trim() : output;
     const updatedMemory = parsed && typeof parsed.memory === "string" ? parsed.memory.trim().slice(0, 4000) : memory;
-    if (!reply) return res.status(502).json({ error: "The AI returned an empty reply. Please try again." });
+    if (!reply) return res.status(502).json({ error: "The AI returned an empty reply. Please try again.", code: "EMPTY_REPLY" });
     return res.status(200).json({ reply, memory: updatedMemory });
   } catch (error) {
     console.error("NOVA request failed", error?.message || "unknown error");
