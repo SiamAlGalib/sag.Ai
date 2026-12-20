@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050507">
+<title>NOVA — Your AI Companion</title>
+<style>
+:root{color-scheme:dark;--bg:#050507;--panel:#101014;--muted:#8d8d99;--text:#f6f5fb;--purple:#a56cff;--blue:#58b9ff;--green:#42e69a}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{min-height:100svh;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#11101b 0,#08080c 34%,#050507 72%)}
+button,input{font:inherit}button{cursor:pointer}
+.app{min-height:100svh;display:flex;flex-direction:column;align-items:center;position:relative;padding:26px 24px 22px}
+.top{width:min(100%,1100px);display:flex;align-items:center;justify-content:space-between;z-index:2}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.12em;font-size:13px;color:#e8e3f4}
+.brand-mark{width:27px;height:27px;border:1px solid #8c6bcb;border-radius:50%;box-shadow:0 0 18px #9864e955;position:relative}
+.brand-mark:after{content:"";position:absolute;inset:6px;border-radius:50%;background:linear-gradient(135deg,var(--purple),var(--blue));filter:blur(1px)}
+.status{font-size:11px;color:#aaa9b6;display:flex;align-items:center;gap:8px;letter-spacing:.08em}
+.dot{width:6px;height:6px;background:var(--green);border-radius:50%;box-shadow:0 0 10px #42e69a}
+main{width:100%;flex:1;display:flex;align-items:center;justify-content:center}
+.screen{display:none;width:min(100%,540px);text-align:center;animation:fade .45s ease}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.eyebrow{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#a89abf;margin-bottom:18px}
+h1{font-size:clamp(32px,6vw,54px);line-height:1.08;letter-spacing:-.045em;font-weight:560;margin:0 0 15px}
+.sub{color:#9896a3;font-size:15px;line-height:1.65;margin:0 auto 34px;max-width:390px}
+.name-input{width:min(100%,370px);height:56px;border:1px solid #34313e;background:#111016;border-radius:15px;color:white;padding:0 18px;outline:none;text-align:center;font-size:16px;transition:.2s}
+.name-input:focus{border-color:#9b71dc;box-shadow:0 0 0 4px #9b71dc20}
+.primary{height:54px;padding:0 27px;border:0;border-radius:15px;color:#100b18;font-weight:650;background:linear-gradient(110deg,#c4a0ff,#8bcfff);box-shadow:0 8px 35px #9e72e52c;transition:transform .2s,filter .2s}
+.primary:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.name-actions{margin-top:13px}
+.hint{font-size:12px;color:#777582;margin-top:15px}
+.voice-screen{max-width:760px}
+.greeting{font-size:clamp(20px,3vw,27px);font-weight:450;letter-spacing:-.02em;margin-bottom:7px}
+.state{font-size:13px;color:#9693a1;min-height:22px}
+.orb-wrap{height:min(54vh,440px);min-height:280px;display:grid;place-items:center;position:relative;margin:5px auto 10px}
+.orb{width:min(55vw,340px);height:min(55vw,340px);max-width:340px;max-height:340px;min-width:230px;min-height:230px;border-radius:50%;position:relative;display:grid;place-items:center;filter:drop-shadow(0 0 24px #9e65ff55);transition:transform .3s}
+.orb:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 15deg,#e6c7ff,#9b5cff 19%,#657cff 42%,#61d9e6 60%,#5b76d9 77%,#e5b5ff);mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 5px));animation:spin 9s linear infinite}
+.orb:after{content:"";position:absolute;inset:8px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#151020 0,#08080d 58%,#050507 74%);box-shadow:inset 0 0 35px #9e65ff13,0 0 40px #8758ff1a}
+.orb-core{position:absolute;z-index:1;width:46%;height:46%;border-radius:50%;background:radial-gradient(circle,#9c6bff20,transparent 70%);filter:blur(12px)}
+.orb.listening{transform:scale(1.035);filter:drop-shadow(0 0 38px #a56cff99)}
+.orb.listening:before{animation:spin 3.5s linear infinite;filter:brightness(1.25)}
+.orb.speaking{transform:scale(1.065);filter:drop-shadow(0 0 48px #59caffaa)}
+.orb.speaking:before{animation:spin 2.2s linear infinite;filter:brightness(1.45)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.controls{display:flex;align-items:center;justify-content:center;gap:13px;margin:12px 0 0}
+.control{width:56px;height:56px;border-radius:50%;border:1px solid #34313d;background:#15141b;color:#eee;display:grid;place-items:center;transition:.2s}
+.control:hover{background:#24212d;transform:translateY(-2px)}
+.control.main-control{width:68px;height:68px;background:linear-gradient(145deg,#b38aff,#70caff);color:#0b0810;border:0;box-shadow:0 0 32px #9c6bff55}
+.control svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.control.main-control svg{width:26px;height:26px}
+.bottom{width:min(100%,1100px);display:flex;align-items:center;justify-content:space-between;color:#666471;font-size:11px;z-index:2}
+.text-toggle{border:0;background:none;color:#a69bb9;padding:9px}
+.transcript{max-width:480px;margin:15px auto 0;color:#bdb9c8;font-size:13px;line-height:1.55;min-height:20px}
+.text-panel{display:none;width:min(100%,540px);margin:18px auto 0;text-align:left;background:#111016;border:1px solid #292631;border-radius:18px;padding:14px}
+.text-panel.show{display:block}
+.text-row{display:flex;gap:9px}
+.text-row input{flex:1;min-width:0;background:#08080c;border:1px solid #302d38;border-radius:12px;padding:12px;color:white;outline:none}
+.text-row button{border:0;border-radius:12px;padding:0 16px;background:#b18aff;color:#100b18;font-weight:650}
+.messages{max-height:130px;overflow:auto;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
+.msg{font-size:13px;line-height:1.5;padding:9px 12px;border-radius:12px;max-width:88%;background:#201d29;color:#e8e3f1;align-self:flex-start}
+.msg.me{align-self:flex-end;background:#302444}
+.toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);padding:10px 15px;background:#24212b;border:1px solid #46404f;border-radius:12px;color:#ddd;font-size:12px;opacity:0;pointer-events:none;transition:.25s;z-index:5}
+.toast.show{opacity:1}
+@media(max-width:600px){.app{padding:20px 18px 15px}.top{width:100%}.orb-wrap{height:42vh;min-height:270px}.orb{width:72vw;height:72vw;min-width:220px;min-height:220px}.bottom{font-size:10px}.sub{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="brand-mark"></span><span>N O V A</span></div>
+    <div class="status"><span class="dot"></span><span id="onlineText">READY</span></div>
+  </header>
+  <main>
+    <section class="screen active" id="welcome">
+      <div class="eyebrow">A space just for you</div>
+      <h1>Meet your<br>new companion.</h1>
+      <p class="sub">Give your AI friend a name. Then, start a conversation whenever you're ready.</p>
+      <form id="nameForm">
+        <input class="name-input" id="friendName" maxlength="24" autocomplete="off" placeholder="What should I call your friend?" aria-label="AI friend's name" required>
+        <div class="name-actions"><button class="primary" type="submit">Start talking <span aria-hidden="true">↗</span></button></div>
+      </form>
+      <div class="hint">You can change the name any time.</div>
+    </section>
+
+    <section class="screen voice-screen" id="voice">
+      <div class="greeting" id="greeting">Hello. I'm NOVA.</div>
+      <div class="state" id="state">Your space is ready.</div>
+      <div class="orb-wrap"><div class="orb" id="orb"><div class="orb-core"></div></div></div>
+      <div class="controls">
+        <button class="control" id="endBtn" title="End conversation" aria-label="End conversation">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <button class="control main-control" id="micBtn" title="Start listening" aria-label="Start listening">
+          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>
+        </button>
+        <button class="control" id="textBtn" title="Type a message" aria-label="Type a message">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg>
+        </button>
+      </div>
+      <div class="transcript" id="transcript" aria-live="polite">Tap the microphone and say hello.</div>
+      <div class="text-panel" id="textPanel">
+        <div class="messages" id="messages"></div>
+        <form class="text-row" id="textForm"><input id="textInput" placeholder="Write something..." autocomplete="off"><button>Send</button></form>
+      </div>
+      <button class="text-toggle" id="renameBtn">Change friend's name</button>
+    </section>
+  </main>
+  <footer class="bottom"><span>PRIVATE CONVERSATION</span><span>VOICE EXPERIENCE · 01</span></footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id);
+let friend="NOVA",recognition=null,listening=false;
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+function toast(message){const t=$("toast");t.textContent=message;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
+function showScreen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active")}
+function setState(message,mode=""){ $("state").textContent=message;$("orb").className="orb "+mode;$("onlineText").textContent=mode==="listening"?"LISTENING":mode==="speaking"?"SPEAKING":"READY"; }
+function enterVoice(){friend=$("friendName").value.trim()||"NOVA";$("greeting").textContent=`Hey, I'm ${friend}.`; $("transcript").textContent="Tap the microphone and say hello.";showScreen("voice");}
+$("nameForm").addEventListener("submit",e=>{e.preventDefault();enterVoice()});
+$("renameBtn").addEventListener("click",()=>{ $("friendName").value=friend;showScreen("welcome");$("friendName").focus()});
+$("endBtn").addEventListener("click",()=>{stopListening();showScreen("welcome");setState("Your space is ready.");});
+function stopListening(){if(recognition){try{recognition.stop()}catch(e){}}listening=false;$("micBtn").innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>';setState("Your space is ready.");}
+function addMessage(text,who){const el=document.createElement("div");el.className="msg "+(who==="me"?"me":"");el.textContent=text;$("messages").appendChild(el);$("messages").scrollTop=$("messages").scrollHeight;}
+function speak(text){if(!("speechSynthesis"in window)){toast("Speech playback isn't supported in this browser.");return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=1;u.onstart=()=>setState(`${friend} is speaking…`,"speaking");u.onend=()=>setState("Your turn. I'm listening.");speechSynthesis.speak(u);}
+function handleHeard(text){if(!text.trim())return;$("transcript").textContent=`You: “${text}”`;addMessage(text,"me");const reply=`I heard you say: ${text}. Your voice connection is working. Connect an AI conversation backend to give ${friend} intelligent, personalized replies.`;addMessage(reply,"");speak(reply);}
+function startListening(){
+ if(!SpeechRecognition){toast("Voice input isn't available in this browser. Try Chrome, or use text chat.");$("transcript").textContent="Voice input isn't supported here. You can type below."; $("textPanel").classList.add("show");return}
+ if(listening){stopListening();return}
+ recognition=new SpeechRecognition();recognition.lang=navigator.language||"en-US";recognition.interimResults=true;recognition.continuous=false;
+ recognition.onstart=()=>{listening=true;$("micBtn").innerHTML='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';setState("Listening… speak naturally.","listening")};
+ recognition.onresult=e=>{let finalText="",interim="";for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;else interim+=e.results[i][0].transcript}if(interim)$("transcript").textContent=interim;if(finalText)handleHeard(finalText)};
+ recognition.onerror=e=>{setState("I couldn't hear that. Try again.");if(e.error==="not-allowed")toast("Please allow microphone access in your browser.")};
+ recognition.onend=()=>{listening=false;$("micBtn").innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>';if($("state").textContent==="Listening… speak naturally.")setState("Your space is ready.");};
+ try{recognition.start()}catch(e){toast("Couldn't start the microphone. Please try again.")}
+}
+$("micBtn").addEventListener("click",startListening);
+$("textBtn").addEventListener("click",()=>{$("textPanel").classList.toggle("show");if($("textPanel").classList.contains("show"))$("textInput").focus()});
+$("textForm").addEventListener("submit",e=>{e.preventDefault();const value=$("textInput").value.trim();if(!value)return;$("textInput").value="";handleHeard(value)});
+</script>
+</body>
+</html>
