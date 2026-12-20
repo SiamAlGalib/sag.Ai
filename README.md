@@ -30,3 +30,13 @@ NOVA uses Kokoro 82M for local neural text-to-speech in the visitor's browser:
 - The first voice generation can take longer while the model downloads and initializes. Performance and memory use depend on the visitor's device.
 
 The local voice engine is in voice.js and uses kokoro-js 1.2.1 with the onnx-community/Kokoro-82M-v1.0-ONNX model. Kokoro is Apache-2.0 licensed. See the Kokoro project: https://github.com/hexgrad/kokoro
+
+
+## NOVA memory and companion brain
+
+- The browser saves up to 100 recent chat messages and a concise AI-maintained memory summary in local storage on that device.
+- The saved summary and recent conversation are supplied to the chat endpoint so NOVA can maintain continuity between visits.
+- NOVA's companion instructions prioritize consistency, careful reasoning from supplied context, honest memory, and not inventing personal details.
+- Use **Clear memory** in the conversation screen to erase the locally stored conversation and summary.
+- Memory is device/browser-specific. It is not synced between devices and clearing browser site data also clears it.
+- Chat text and the memory summary are sent to the configured AI provider when replying. Do not use this feature for passwords or highly sensitive information.

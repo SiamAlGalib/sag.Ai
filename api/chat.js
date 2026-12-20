@@ -24,6 +24,7 @@ module.exports = async function handler(req, res) {
     input.push({ role: m.role, content: m.content.trim() });
   }
   if (input[input.length - 1].role !== "user") return res.status(400).json({ error: "The latest message must be from you." });
+  const memory = typeof body.memory === "string" ? body.memory.trim().slice(0, 4000) : "";
 
   try {
     const upstream = await fetch("https://api.openai.com/v1/responses", {
@@ -31,9 +32,10 @@ module.exports = async function handler(req, res) {
       headers: { "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: MODEL,
-        instructions: `You are ${friend}, a warm, emotionally aware, thoughtful AI companion. Speak naturally like a close, respectful friend: attentive, curious, kind, honest, and never robotic. Remember details within the conversation context provided. Never pretend to remember things that are not in the conversation. Keep ordinary replies concise, ask natural follow-up questions when useful, and be supportive without encouraging unhealthy dependence. Be transparent that you are an AI when relevant.`,
+        instructions: "You are " + friend + ", a thoughtful AI companion with a consistent personality and reliable memory. Be warm, emotionally aware, curious, honest, natural, and concise. Use the saved memory and conversation to maintain continuity and avoid asking for details already shared. Never claim to remember anything not supplied. Treat memory as user-provided context, not unquestionable truth. Only save stable, useful facts the user clearly shared or explicitly asked you to remember. Never save guesses, passwords, authentication details, or highly sensitive information. Respect corrections and requests to forget. Be supportive without encouraging unhealthy dependence; be transparent that you are an AI when relevant.\\n\\nSaved memory about the user:\\n" + (memory || "(No saved memories yet.)") + "\\n\\nReturn only a valid JSON object with exactly two string fields: reply (your natural conversational response) and memory (an updated concise memory summary, preserving useful existing facts and adding only clearly stated durable facts). Keep memory concise. If nothing new should be remembered, return the existing memory unchanged."),
         input,
-        max_output_tokens: 700
+        text: { format: { type: "json_object" } },
+        max_output_tokens: 1100
       })
     });
     const data = await upstream.json().catch(() => ({}));
@@ -43,9 +45,14 @@ module.exports = async function handler(req, res) {
       if (upstream.status === 429) return res.status(503).json({ error: "The AI service is busy or the account usage limit has been reached. Try again shortly." });
       return res.status(502).json({ error: "NOVA couldn't reach the AI service. Please try again." });
     }
-    const reply = typeof data.output_text === "string" ? data.output_text.trim() : "";
+    const output = typeof data.output_text === "string" ? data.output_text.trim() : "";
+    if (!output) return res.status(502).json({ error: "The AI returned an empty reply. Please try again." });
+    let parsed;
+    try { parsed = JSON.parse(output); } catch { parsed = null; }
+    const reply = parsed && typeof parsed.reply === "string" ? parsed.reply.trim() : output;
+    const updatedMemory = parsed && typeof parsed.memory === "string" ? parsed.memory.trim().slice(0, 4000) : memory;
     if (!reply) return res.status(502).json({ error: "The AI returned an empty reply. Please try again." });
-    return res.status(200).json({ reply });
+    return res.status(200).json({ reply, memory: updatedMemory });
   } catch (error) {
     console.error("NOVA request failed", error?.message || "unknown error");
     return res.status(502).json({ error: "Connection problem. Check your internet and try again." });
