@@ -131,7 +131,7 @@ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition
 function toast(message){const t=$("toast");t.textContent=message;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
 function showScreen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active")}
 function setState(message,mode=""){ $("state").textContent=message;$("orb").className="orb "+mode;$("onlineText").textContent=mode==="listening"?"LISTENING":mode==="speaking"?"SPEAKING":"READY"; }
-function enterVoice(){friend=$("friendName").value.trim()||"NOVA";$("greeting").textContent=`Hey, I'm ${friend}.`; $("transcript").textContent="Tap the microphone and say hello.";showScreen("voice");}
+function enterVoice(){friend=$("friendName").value.trim()||"NOVA";$("greeting").textContent=`Hey, I'm ${friend}.`; $("messages").replaceChildren();chatHistory.slice(-12).forEach(m=>addMessage(m.content,m.role==="user"?"me":""));$("transcript").textContent=chatHistory.length?"Welcome back. I remember our conversation.":"Tap the microphone and say hello.";showScreen("voice");}
 $("nameForm").addEventListener("submit",e=>{e.preventDefault();enterVoice()});
 $("renameBtn").addEventListener("click",()=>{ $("friendName").value=friend;showScreen("welcome");$("friendName").focus()});
 $("endBtn").addEventListener("click",()=>{stopListening();showScreen("welcome");setState("Your space is ready.");});
