@@ -18,3 +18,15 @@ The browser calls `/api/chat`; the API key stays on the server and is never sent
 Use Node.js 20+ and `npx vercel dev`. Put your key in `.env.local`; never commit it.
 
 Conversation history is sent with each request and retained in the current page session. Voice recognition and spoken replies depend on browser support and microphone permission.
+
+
+## On-device voice
+
+NOVA uses Kokoro 82M for local neural text-to-speech in the visitor's browser:
+- WebGPU is tried first; WASM/CPU is used when WebGPU is unavailable or fails.
+- The model is downloaded from the model host on first use and can then be cached by the browser.
+- Generated speech stays on the visitor's device. The chat text still goes to the serverless /api/chat endpoint and the configured AI provider.
+- If the local model cannot load or play, NOVA falls back to the browser's built-in SpeechSynthesis voice.
+- The first voice generation can take longer while the model downloads and initializes. Performance and memory use depend on the visitor's device.
+
+The local voice engine is in voice.js and uses kokoro-js 1.2.1 with the onnx-community/Kokoro-82M-v1.0-ONNX model. Kokoro is Apache-2.0 licensed. See the Kokoro project: https://github.com/hexgrad/kokoro
