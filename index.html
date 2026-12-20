@@ -118,6 +118,7 @@ h1{font-size:clamp(32px,6vw,54px);line-height:1.08;letter-spacing:-.045em;font-w
 const $=id=>document.getElementById(id);
 let friend="NOVA",recognition=null,listening=false;
 const MEMORY_KEY="nova:memory:v1";
+const FRIEND_NAME_KEY="nova:friend-name:v1";
 let savedMemory={summary:"",messages:[]};
 let chatHistory=[];
 function loadMemory(){
@@ -131,8 +132,8 @@ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition
 function toast(message){const t=$("toast");t.textContent=message;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
 function showScreen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active")}
 function setState(message,mode=""){ $("state").textContent=message;$("orb").className="orb "+mode;$("onlineText").textContent=mode==="listening"?"LISTENING":mode==="speaking"?"SPEAKING":"READY"; }
-function enterVoice(){friend=$("friendName").value.trim()||"NOVA";$("greeting").textContent=`Hey, I'm ${friend}.`; $("messages").replaceChildren();chatHistory.slice(-12).forEach(m=>addMessage(m.content,m.role==="user"?"me":""));$("transcript").textContent=chatHistory.length?"Welcome back. I remember our conversation.":"Tap the microphone and say hello.";showScreen("voice");}
-$("nameForm").addEventListener("submit",e=>{e.preventDefault();enterVoice()});
+function enterVoice(){friend=$("friendName").value.trim()||localStorage.getItem(FRIEND_NAME_KEY)||"NOVA";localStorage.setItem(FRIEND_NAME_KEY,friend);$("greeting").textContent=`Hey, I'm ${friend}.`; $("messages").replaceChildren();chatHistory.slice(-12).forEach(m=>addMessage(m.content,m.role==="user"?"me":""));$("transcript").textContent=chatHistory.length?"Welcome back. I remember our conversation.":"Tap the microphone and say hello.";showScreen("voice");}
+$("nameForm").addEventListener("submit",e=>{e.preventDefault();const chosen=$("friendName").value.trim();if(!chosen)return;friend=chosen;try{localStorage.setItem(FRIEND_NAME_KEY,friend)}catch(error){console.warn("Could not save friend name.",error)}enterVoice()});
 $("renameBtn").addEventListener("click",()=>{ $("friendName").value=friend;showScreen("welcome");$("friendName").focus()});
 $("endBtn").addEventListener("click",()=>{stopListening();showScreen("welcome");setState("Your space is ready.");});
 function stopListening(){if(window.novaStopSpeaking)window.novaStopSpeaking();if(recognition){try{recognition.stop()}catch(e){}}listening=false;$("micBtn").innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>';setState("Your space is ready.");}
@@ -168,6 +169,7 @@ function startListening(){
 }
 $("clearMemoryBtn").addEventListener("click",()=>{if(!confirm("Clear NOVA's saved memories and conversation history from this device? This cannot be undone."))return;localStorage.removeItem(MEMORY_KEY);savedMemory={summary:"",messages:[]};chatHistory=[];$("messages").replaceChildren();updateMemoryStatus();$("transcript").textContent="Memory cleared. We can start fresh.";toast("NOVA memory cleared.");});
 loadMemory();
+try{const savedFriend=localStorage.getItem(FRIEND_NAME_KEY);if(savedFriend&&savedFriend.trim()){$("friendName").value=savedFriend;friend=savedFriend;enterVoice()}}catch(error){console.warn("Could not read saved friend name.",error)}
 $("micBtn").addEventListener("click",startListening);
 $("textBtn").addEventListener("click",()=>{$("textPanel").classList.toggle("show");if($("textPanel").classList.contains("show"))$("textInput").focus()});
 $("textForm").addEventListener("submit",e=>{e.preventDefault();const value=$("textInput").value.trim();if(!value)return;$("textInput").value="";handleHeard(value)});
