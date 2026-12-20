@@ -1,0 +1,20 @@
+# NOVA — AI Companion
+
+Voice-first AI companion interface with a secure serverless chat endpoint.
+
+## Deploy
+
+1. Import this repository into Vercel.
+2. Keep the project root as the root directory; no build command is needed.
+3. In **Project → Settings → Environment Variables**, add:
+   - `OPENAI_API_KEY` — your private OpenAI API key.
+   - `OPENAI_MODEL` — optional; defaults to `gpt-6.3-astra`.
+4. Redeploy after saving the variables.
+
+The browser calls `/api/chat`; the API key stays on the server and is never sent to the browser. GitHub Pages cannot run the API route, so use Vercel for the live AI version.
+
+## Local development
+
+Use Node.js 20+ and `npx vercel dev`. Put your key in `.env.local`; never commit it.
+
+Conversation history is sent with each request and retained in the current page session. Voice recognition and spoken replies depend on browser support and microphone permission.
