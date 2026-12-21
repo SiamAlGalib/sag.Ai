@@ -227,6 +227,7 @@ async function send(text) {
     clearTimeout(timeout);
     busy = false;
     $("sendBtn").disabled = false;
+    if (handsFree && !speaking) listen();
   }
   return true;
 }
@@ -234,7 +235,7 @@ async function send(text) {
 /* Speech input */
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-let quietSince = 0;
+let quietSince = 0, micErrors = 0;
 function listen() {
   if (!Recognition) {
     setHandsFree(false);
@@ -251,6 +252,7 @@ function listen() {
   r.onstart = () => setMode("listening");
   r.onresult = e => {
     let interim = "";
+    micErrors = 0;
     for (let i = e.resultIndex; i < e.results.length; i++) {
       if (e.results[i].isFinal) heard += e.results[i][0].transcript;
       else interim += e.results[i][0].transcript;
@@ -259,7 +261,7 @@ function listen() {
   };
   r.onerror = e => {
     // Silence isn't a failure in hands-free: keep listening.
-    if (handsFree && e.error === "no-speech") { quiet = true; return; }
+    if (handsFree && ["no-speech", "aborted", "audio-capture", "network"].includes(e.error) && ++micErrors < 5) { quiet = true; return; }
     setHandsFree(false);
     if (e.error === "not-allowed") toast("Allow microphone access in your browser to talk.");
     else $("caption").textContent = "I couldn't hear anything. Tap the microphone to try again.";
@@ -274,12 +276,17 @@ function listen() {
     if (handsFree) { setHandsFree(false); $("caption").textContent = "Hands-free paused because it was quiet."; }
     setMode("idle");
   };
-  try { r.start(); } catch { recognition = null; toast("Couldn't start the microphone. Please try again."); }
+  try { r.start(); } catch {
+    recognition = null;
+    if (handsFree && ++micErrors < 5) setTimeout(listen, 500);
+    else { setHandsFree(false); toast("Couldn't start the microphone. Please try again."); }
+  }
 }
 
 function setHandsFree(on) {
   handsFree = on;
   quietSince = 0;
+  micErrors = 0;
   if (on) { audioContext = audioContext || new AudioContext(); audioContext.resume(); }
   else stopBargeIn();
   updateWakeLock();
@@ -306,8 +313,8 @@ $("nameForm").onsubmit = e => {
   enterVoice();
 };
 $("micBtn").onclick = () => {
-  if (recognition || speaking || busy) { setHandsFree(false); stopAll(); }
-  else listen();
+  if (recognition || speaking || busy || handsFree) { setHandsFree(false); stopAll(); }
+  else { setHandsFree(true); listen(); }
 };
 $("handsFreeBtn").onclick = () => {
   setHandsFree(!handsFree);
