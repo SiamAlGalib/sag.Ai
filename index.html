@@ -1,178 +1,99 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dusk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#050507">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171a36">
 <title>NOVA — Your AI Companion</title>
-<style>
-:root{color-scheme:dark;--bg:#050507;--panel:#101014;--muted:#8d8d99;--text:#f6f5fb;--purple:#a56cff;--blue:#58b9ff;--green:#42e69a}
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-body{min-height:100svh;overflow-x:hidden;overflow-y:auto;background:radial-gradient(ellipse at 50% 48%,#11101b 0,#08080c 34%,#050507 72%)}
-button,input{font:inherit}button{cursor:pointer}
-.app{min-height:100svh;display:flex;flex-direction:column;align-items:center;position:relative;padding:26px 24px 22px}
-.top{width:min(100%,1100px);display:flex;align-items:center;justify-content:space-between;z-index:2}
-.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.12em;font-size:13px;color:#e8e3f4}
-.brand-mark{width:27px;height:27px;border:1px solid #8c6bcb;border-radius:50%;box-shadow:0 0 18px #9864e955;position:relative}
-.brand-mark:after{content:"";position:absolute;inset:6px;border-radius:50%;background:linear-gradient(135deg,var(--purple),var(--blue));filter:blur(1px)}
-.status{font-size:11px;color:#aaa9b6;display:flex;align-items:center;gap:8px;letter-spacing:.08em}
-.dot{width:6px;height:6px;background:var(--green);border-radius:50%;box-shadow:0 0 10px #42e69a}
-main{width:100%;flex:1;display:flex;align-items:center;justify-content:center}
-.screen{display:none;width:min(100%,540px);text-align:center;animation:fade .45s ease}
-.screen.active{display:block}
-@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-.eyebrow{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#a89abf;margin-bottom:18px}
-h1{font-size:clamp(32px,6vw,54px);line-height:1.08;letter-spacing:-.045em;font-weight:560;margin:0 0 15px}
-.sub{color:#9896a3;font-size:15px;line-height:1.65;margin:0 auto 34px;max-width:390px}
-.name-input{width:min(100%,370px);height:56px;border:1px solid #34313e;background:#111016;border-radius:15px;color:white;padding:0 18px;outline:none;text-align:center;font-size:16px;transition:.2s}
-.name-input:focus{border-color:#9b71dc;box-shadow:0 0 0 4px #9b71dc20}
-.primary{height:54px;padding:0 27px;border:0;border-radius:15px;color:#100b18;font-weight:650;background:linear-gradient(110deg,#c4a0ff,#8bcfff);box-shadow:0 8px 35px #9e72e52c;transition:transform .2s,filter .2s}
-.primary:hover{transform:translateY(-2px);filter:brightness(1.08)}
-.name-actions{margin-top:13px}
-.hint{font-size:12px;color:#777582;margin-top:15px}
-.voice-screen{max-width:760px}
-.greeting{font-size:clamp(20px,3vw,27px);font-weight:450;letter-spacing:-.02em;margin-bottom:7px}
-.state{font-size:13px;color:#9693a1;min-height:22px}
-.orb-wrap{height:min(54vh,440px);min-height:280px;display:grid;place-items:center;position:relative;margin:5px auto 10px}
-.orb{width:min(55vw,340px);height:min(55vw,340px);max-width:340px;max-height:340px;min-width:230px;min-height:230px;border-radius:50%;position:relative;display:grid;place-items:center;filter:drop-shadow(0 0 24px #9e65ff55);transition:transform .3s}
-.orb:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 15deg,#e6c7ff,#9b5cff 19%,#657cff 42%,#61d9e6 60%,#5b76d9 77%,#e5b5ff);mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 5px));animation:spin 9s linear infinite}
-.orb:after{content:"";position:absolute;inset:8px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#151020 0,#08080d 58%,#050507 74%);box-shadow:inset 0 0 35px #9e65ff13,0 0 40px #8758ff1a}
-.orb-core{position:absolute;z-index:1;width:46%;height:46%;border-radius:50%;background:radial-gradient(circle,#9c6bff20,transparent 70%);filter:blur(12px)}
-.orb.listening{transform:scale(1.035);filter:drop-shadow(0 0 38px #a56cff99)}
-.orb.listening:before{animation:spin 3.5s linear infinite;filter:brightness(1.25)}
-.orb.speaking{transform:scale(1.065);filter:drop-shadow(0 0 48px #59caffaa)}
-.orb.speaking:before{animation:spin 2.2s linear infinite;filter:brightness(1.45)}
-@keyframes spin{to{transform:rotate(360deg)}}
-.controls{display:flex;align-items:center;justify-content:center;gap:13px;margin:12px 0 0}
-.control{width:56px;height:56px;border-radius:50%;border:1px solid #34313d;background:#15141b;color:#eee;display:grid;place-items:center;transition:.2s}
-.control:hover{background:#24212d;transform:translateY(-2px)}
-.control.main-control{width:68px;height:68px;background:linear-gradient(145deg,#b38aff,#70caff);color:#0b0810;border:0;box-shadow:0 0 32px #9c6bff55}
-.control svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.control.main-control svg{width:26px;height:26px}
-.bottom{width:min(100%,1100px);display:flex;align-items:center;justify-content:space-between;color:#666471;font-size:11px;z-index:2}
-.text-toggle{border:0;background:none;color:#a69bb9;padding:9px}.memory-tools{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:3px;font-size:11px;color:#777582}.memory-tools button{border:0;background:none;color:#a99ac0;text-decoration:underline;padding:5px}
-.transcript{max-width:480px;margin:15px auto 0;color:#bdb9c8;font-size:13px;line-height:1.55;min-height:20px}
-.text-panel{display:none;width:min(100%,540px);margin:18px auto 0;text-align:left;background:#111016;border:1px solid #292631;border-radius:18px;padding:14px}
-.text-panel.show{display:block}
-.text-row{display:flex;gap:9px}
-.text-row input{flex:1;min-width:0;background:#08080c;border:1px solid #302d38;border-radius:12px;padding:12px;color:white;outline:none}
-.text-row button{border:0;border-radius:12px;padding:0 16px;background:#b18aff;color:#100b18;font-weight:650}
-.messages{max-height:130px;overflow:auto;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
-.msg{font-size:13px;line-height:1.5;padding:9px 12px;border-radius:12px;max-width:88%;background:#201d29;color:#e8e3f1;align-self:flex-start}
-.msg.me{align-self:flex-end;background:#302444}
-.toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);padding:10px 15px;background:#24212b;border:1px solid #46404f;border-radius:12px;color:#ddd;font-size:12px;opacity:0;pointer-events:none;transition:.25s;z-index:5}
-.toast.show{opacity:1}
-@media(max-width:600px){.app{padding:20px 18px 15px}.top{width:100%}.orb-wrap{height:42vh;min-height:270px}.orb{width:72vw;height:72vw;min-width:220px;min-height:220px}.bottom{font-size:10px}.sub{font-size:14px}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
-@media(max-height:820px){.orb-wrap{height:38vh;min-height:230px}.orb{width:min(38vh,340px);height:min(38vh,340px);min-width:200px;min-height:200px}.text-panel{margin-top:10px}.messages{max-height:90px}}
-</style>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&family=Hind+Siliguri:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
-<body>
-<div class="app">
-  <header class="top">
-    <div class="brand"><span class="brand-mark"></span><span>N O V A</span></div>
-    <div class="status"><span class="dot"></span><span id="onlineText">READY</span></div>
-  </header>
-  <main>
-    <section class="screen active" id="welcome">
-      <div class="eyebrow">A space just for you</div>
-      <h1>Meet your<br>new companion.</h1>
-      <p class="sub">Give your AI friend a name. Then, start a conversation whenever you're ready.</p>
-      <form id="nameForm">
-        <input class="name-input" id="friendName" maxlength="24" autocomplete="off" placeholder="What should I call your friend?" aria-label="AI friend's name" required>
-        <div class="name-actions"><button class="primary" type="submit">Start talking <span aria-hidden="true">↗</span></button></div>
-      </form>
-      <div class="hint">You can change the name any time.</div>
-    </section>
+<body data-view="welcome">
+<header class="top">
+  <span class="brand">NOVA</span>
+  <span class="status" role="status"><i></i><span id="statusText">Ready</span></span>
+  <button class="icon-btn" id="settingsBtn" type="button" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+</header>
 
-    <section class="screen voice-screen" id="voice">
-      <div class="greeting" id="greeting">Hello. I'm NOVA.</div>
-      <div class="state" id="state">Your space is ready.</div>
-      <div class="orb-wrap"><div class="orb" id="orb"><div class="orb-core"></div></div></div>
+<main>
+  <section class="stage">
+    <div class="presence"><canvas id="face" role="img" aria-label="Your companion's face"></canvas></div>
+
+    <div class="welcome-copy">
+      <h1>Someone to talk to, any time.</h1>
+      <p>Give your friend a name and say hello. They remember what you tell them, on this device.</p>
+      <form id="nameForm" class="pill-form">
+        <input id="friendName" maxlength="24" autocomplete="off" placeholder="Name your friend" aria-label="Your friend's name" required>
+        <button class="solid">Say hello</button>
+      </form>
+    </div>
+
+    <div class="voice-copy">
+      <h2 id="greeting">Hello.</h2>
+      <p class="caption" id="caption" aria-live="polite">Tap the microphone and say hello.</p>
       <div class="controls">
-        <button class="control" id="endBtn" title="End conversation" aria-label="End conversation">
-          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <button class="icon-btn big" id="handsFreeBtn" type="button" aria-pressed="false" aria-label="Hands-free conversation" title="Hands-free"><svg viewBox="0 0 24 24"><path d="M17 3l3 3-3 3M20 6H9a5 5 0 0 0-5 5M7 21l-3-3 3-3M4 18h11a5 5 0 0 0 5-5"/></svg></button>
+        <button class="mic" id="micBtn" type="button" aria-label="Start listening">
+          <svg class="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>
+          <svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
         </button>
-        <button class="control main-control" id="micBtn" title="Start listening" aria-label="Start listening">
-          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>
-        </button>
-        <button class="control" id="textBtn" title="Type a message" aria-label="Type a message">
-          <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg>
-        </button>
+        <button class="icon-btn big" id="chatBtn" type="button" aria-label="Open the chat" title="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg></button>
       </div>
-      <div class="transcript" id="transcript" aria-live="polite">Tap the microphone and say hello.</div>
-      <div class="hint" id="voiceEngineNote">On-device neural voice · first use downloads the voice model</div>
-      <div class="text-panel" id="textPanel">
-        <div class="messages" id="messages"></div>
-        <form class="text-row" id="textForm"><input id="textInput" placeholder="Write something..." autocomplete="off"><button>Send</button></form>
-      </div>
-      <button class="text-toggle" id="renameBtn">Change friend's name</button>
-      <div class="memory-tools"><span id="memoryStatus">Memory is on · saved on this device</span><button type="button" id="clearMemoryBtn">Clear memory</button></div>
-    </section>
-  </main>
-  <footer class="bottom"><span>PRIVATE CONVERSATION</span><span>VOICE EXPERIENCE · 01</span></footer>
-</div>
+      <p class="note" id="modeNote">Hands-free is off</p>
+    </div>
+  </section>
+
+  <aside class="chat" id="chat" aria-label="Conversation">
+    <div class="chat-head">
+      <h3>Conversation</h3>
+      <button class="icon-btn" id="chatClose" type="button" aria-label="Close the chat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="starters" id="starters">
+      <button type="button">How was your day?</button>
+      <button type="button">Help me plan today</button>
+      <button type="button">Cheer me up</button>
+      <button type="button">আমার সাথে বাংলায় কথা বলো</button>
+    </div>
+    <form class="pill-form" id="textForm">
+      <input id="textInput" maxlength="4000" autocomplete="off" placeholder="Write a message" aria-label="Write a message">
+      <button class="solid" id="sendBtn">Send</button>
+    </form>
+  </aside>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" class="sheet-head"><h3>Settings</h3><button class="icon-btn" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <label>Friend's name<input id="setName" maxlength="24"></label>
+  <fieldset><legend>Look</legend><div class="swatches" id="themes">
+    <button type="button" data-theme-id="dusk">Dusk</button>
+    <button type="button" data-theme-id="lagoon">Lagoon</button>
+    <button type="button" data-theme-id="dawn">Dawn</button>
+  </div></fieldset>
+  <label class="check"><input type="checkbox" id="setSpeak"> Read replies aloud</label>
+  <label>Voice<select id="setVoice">
+    <option value="af_heart">Heart (female, US)</option><option value="af_bella">Bella (female, US)</option>
+    <option value="am_michael">Michael (male, US)</option><option value="am_fenrir">Fenrir (male, US)</option>
+    <option value="bf_emma">Emma (female, UK)</option><option value="bm_george">George (male, UK)</option>
+    <option value="device">Device voice (no download)</option>
+  </select></label>
+  <label>Speaking speed <output id="speedOut"></output><input type="range" id="setSpeed" min="0.7" max="1.3" step="0.05"></label>
+  <label>I speak<select id="setLang"><option value="">Browser default</option><option value="en-US">English</option><option value="bn-BD">বাংলা</option><option value="hi-IN">हिन्दी</option><option value="ar-SA">العربية</option></select></label>
+  <label>What your friend remembers about you<textarea id="setMemory" rows="4" maxlength="4000" placeholder="Nothing yet"></textarea></label>
+  <div class="row">
+    <button type="button" class="ghost" id="exportBtn">Download chat</button>
+    <button type="button" class="ghost danger" id="clearBtn">Clear memory</button>
+  </div>
+  <p class="note">Your chat and memory are stored in this browser. Messages are sent to the AI service to write replies.</p>
+</dialog>
+
 <div class="toast" id="toast" role="status"></div>
-<script src="/voice.js" defer></script>
-<script>
-const $=id=>document.getElementById(id);
-let friend="NOVA",recognition=null,listening=false;
-const MEMORY_KEY="nova:memory:v1";
-const FRIEND_NAME_KEY="nova:friend-name:v1";
-let savedMemory={summary:"",messages:[]};
-let chatHistory=[];
-function loadMemory(){
-  try{const saved=JSON.parse(localStorage.getItem(MEMORY_KEY)||"null");if(saved&&typeof saved==="object"){savedMemory={summary:typeof saved.summary==="string"?saved.summary.slice(0,4000):"",messages:Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").slice(-100):[]};}}
-  catch(error){console.warn("NOVA memory could not be loaded.",error);savedMemory={summary:"",messages:[]};}
-  chatHistory=savedMemory.messages.slice();updateMemoryStatus();
-}
-function saveMemory(){savedMemory.messages=chatHistory.slice(-100);try{localStorage.setItem(MEMORY_KEY,JSON.stringify(savedMemory));}catch(error){console.warn("NOVA memory could not be saved.",error);}updateMemoryStatus();}
-function updateMemoryStatus(){const el=$("memoryStatus");if(el)el.textContent="Memory is on · "+savedMemory.messages.length+" messages saved on this device";}
-const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-function toast(message){const t=$("toast");t.textContent=message;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
-function showScreen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active")}
-function setState(message,mode=""){ $("state").textContent=message;$("orb").className="orb "+mode;$("onlineText").textContent=mode==="listening"?"LISTENING":mode==="speaking"?"SPEAKING":"READY"; }
-function enterVoice(){friend=$("friendName").value.trim()||localStorage.getItem(FRIEND_NAME_KEY)||"NOVA";localStorage.setItem(FRIEND_NAME_KEY,friend);$("greeting").textContent=`Hey, I'm ${friend}.`; $("messages").replaceChildren();chatHistory.slice(-12).forEach(m=>addMessage(m.content,m.role==="user"?"me":""));$("transcript").textContent=chatHistory.length?"Welcome back. I remember our conversation.":"Tap the microphone and say hello.";showScreen("voice");}
-$("nameForm").addEventListener("submit",e=>{e.preventDefault();const chosen=$("friendName").value.trim();if(!chosen)return;friend=chosen;try{localStorage.setItem(FRIEND_NAME_KEY,friend)}catch(error){console.warn("Could not save friend name.",error)}enterVoice()});
-$("renameBtn").addEventListener("click",()=>{ $("friendName").value=friend;showScreen("welcome");$("friendName").focus()});
-$("endBtn").addEventListener("click",()=>{stopListening();showScreen("welcome");setState("Your space is ready.");});
-function stopListening(){if(window.novaStopSpeaking)window.novaStopSpeaking();if(recognition){try{recognition.stop()}catch(e){}}listening=false;$("micBtn").innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>';setState("Your space is ready.");}
-function addMessage(text,who){const el=document.createElement("div");el.className="msg "+(who==="me"?"me":"");el.textContent=text;$("messages").appendChild(el);$("messages").scrollTop=$("messages").scrollHeight;}
-function speak(text){if(window.novaSpeak){window.novaSpeak(text,{onStatus:message=>setState(message,"speaking"),onStart:message=>setState(message,"speaking"),onEnd:()=>setState("Your turn. I'm listening."),onError:error=>{console.warn(error);setState("Voice playback is unavailable.");}});return}if("speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.onstart=()=>setState(friend+" is speaking…","speaking");u.onend=()=>setState("Your turn. I'm listening.");speechSynthesis.speak(u);}else{setState("Voice playback isn't supported.");}}
-async function handleHeard(text){
- if(!text.trim())return;
- $("transcript").textContent="You: “"+text+"”";addMessage(text,"me");
- chatHistory.push({role:"user",content:text});saveMemory();
- setState(friend+" is thinking…");$("textInput").disabled=true;
- try{
-  const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({friendName:friend,messages:chatHistory.slice(-20),memory:savedMemory.summary})});
-  const data=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(data.error||"NOVA couldn't reply. Please try again.");
-  if(!data.reply)throw new Error("NOVA returned an empty reply.");
-  if(typeof data.memory==="string")savedMemory.summary=data.memory.slice(0,4000);
-  chatHistory.push({role:"assistant",content:data.reply});saveMemory();
-  addMessage(data.reply,"");$("transcript").textContent=data.reply;speak(data.reply);
- }catch(err){
-  chatHistory.pop();saveMemory();const message=err.message||"Connection problem.";
-  addMessage(message,"");$("transcript").textContent=message;setState("I couldn't reply just now.");toast(message);
- }finally{$("textInput").disabled=false;$("onlineText").textContent="READY";}
-}
-function startListening(){
- if(!SpeechRecognition){toast("Voice input isn't available in this browser. Try Chrome, or use text chat.");$("transcript").textContent="Voice input isn't supported here. You can type below."; $("textPanel").classList.add("show");return}
- if(listening){stopListening();return}
- recognition=new SpeechRecognition();recognition.lang=navigator.language||"en-US";recognition.interimResults=true;recognition.continuous=false;
- recognition.onstart=()=>{listening=true;$("micBtn").innerHTML='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';setState("Listening… speak naturally.","listening")};
- recognition.onresult=e=>{let finalText="",interim="";for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;else interim+=e.results[i][0].transcript}if(interim)$("transcript").textContent=interim;if(finalText)handleHeard(finalText)};
- recognition.onerror=e=>{setState("I couldn't hear that. Try again.");if(e.error==="not-allowed")toast("Please allow microphone access in your browser.")};
- recognition.onend=()=>{listening=false;$("micBtn").innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>';if($("state").textContent==="Listening… speak naturally.")setState("Your space is ready.");};
- try{recognition.start()}catch(e){toast("Couldn't start the microphone. Please try again.")}
-}
-$("clearMemoryBtn").addEventListener("click",()=>{if(!confirm("Clear NOVA's saved memories and conversation history from this device? This cannot be undone."))return;localStorage.removeItem(MEMORY_KEY);savedMemory={summary:"",messages:[]};chatHistory=[];$("messages").replaceChildren();updateMemoryStatus();$("transcript").textContent="Memory cleared. We can start fresh.";toast("NOVA memory cleared.");});
-loadMemory();
-try{const savedFriend=localStorage.getItem(FRIEND_NAME_KEY);if(savedFriend&&savedFriend.trim()){$("friendName").value=savedFriend;friend=savedFriend;enterVoice()}}catch(error){console.warn("Could not read saved friend name.",error)}
-$("micBtn").addEventListener("click",startListening);
-$("textBtn").addEventListener("click",()=>{$("textPanel").classList.toggle("show");if($("textPanel").classList.contains("show"))$("textInput").focus()});
-$("textForm").addEventListener("submit",e=>{e.preventDefault();const value=$("textInput").value.trim();if(!value)return;$("textInput").value="";handleHeard(value)});
-</script>
+<script src="voice.js" defer></script>
+<script src="face.js" defer></script>
+<script src="app.js" defer></script>
 </body>
 </html>

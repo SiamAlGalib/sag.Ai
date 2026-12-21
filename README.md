@@ -2,6 +2,15 @@
 
 Voice-first AI companion interface with a secure serverless chat endpoint.
 
+## Features
+
+- Animated companion face that blinks, listens, thinks and talks.
+- Chat panel (side by side on desktop, slide-up on phones) with replay and retry.
+- Hands-free mode: the microphone reopens after each reply.
+- Settings: name, three looks, voice, speed, input language, editable memory, chat download.
+
+Files: `index.html`, `styles.css`, `app.js`, `face.js`, `voice.js`, `api/chat.js`.
+
 ## Deploy
 
 1. Import this repository into Vercel.
@@ -17,7 +26,7 @@ The browser calls `/api/chat`; the API key stays on the server and is never sent
 
 Use Node.js 20+ and `npx vercel dev`. Put your key in `.env.local`; never commit it.
 
-Conversation history is sent with each request and retained in the current page session. Voice recognition and spoken replies depend on browser support and microphone permission.
+Conversation history is stored in the browser and recent messages are sent with each request. Voice recognition and spoken replies depend on browser support and microphone permission.
 
 
 ## On-device voice
@@ -37,6 +46,6 @@ The local voice engine is in voice.js and uses kokoro-js 1.2.1 with the onnx-com
 - The browser saves up to 100 recent chat messages and a concise AI-maintained memory summary in local storage on that device.
 - The saved summary and recent conversation are supplied to the chat endpoint so NOVA can maintain continuity between visits.
 - NOVA's companion instructions prioritize consistency, careful reasoning from supplied context, honest memory, and not inventing personal details.
-- Use **Clear memory** in the conversation screen to erase the locally stored conversation and summary.
+- Use **Clear memory** in Settings to erase the locally stored conversation and summary.
 - Memory is device/browser-specific. It is not synced between devices and clearing browser site data also clears it.
 - Chat text and the memory summary are sent to the configured AI provider when replying. Do not use this feature for passwords or highly sensitive information.

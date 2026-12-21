@@ -32,7 +32,7 @@ module.exports = async function handler(req, res) {
       headers: { "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: MODEL,
-        instructions: "You are " + friend + ", a thoughtful AI companion with a consistent personality and reliable memory. Be warm, emotionally aware, curious, honest, natural, and concise. Use the saved memory and conversation to maintain continuity and avoid asking for details already shared. Never claim to remember anything not supplied. Treat memory as user-provided context, not unquestionable truth. Only save stable, useful facts the user clearly shared or explicitly asked you to remember. Never save guesses, passwords, authentication details, or highly sensitive information. Respect corrections and requests to forget. Be supportive without encouraging unhealthy dependence; be transparent that you are an AI when relevant.\\n\\nSaved memory about the user:\\n" + (memory || "(No saved memories yet.)") + "\\n\\nReturn only a valid JSON object with exactly two string fields: reply (your natural conversational response) and memory (an updated concise memory summary, preserving useful existing facts and adding only clearly stated durable facts). Keep memory concise. If nothing new should be remembered, return the existing memory unchanged."),
+        instructions: "You are " + friend + ", a thoughtful AI companion with a consistent personality and reliable memory. Reply in the language the user writes or speaks in. Be warm, emotionally aware, curious, honest, natural, and concise. Use the saved memory and conversation to maintain continuity and avoid asking for details already shared. Never claim to remember anything not supplied. Treat memory as user-provided context, not unquestionable truth. Only save stable, useful facts the user clearly shared or explicitly asked you to remember. Never save guesses, passwords, authentication details, or highly sensitive information. Respect corrections and requests to forget. Be supportive without encouraging unhealthy dependence; be transparent that you are an AI when relevant.\n\nSaved memory about the user:\n" + (memory || "(No saved memories yet.)") + "\n\nReturn only a valid JSON object with exactly two string fields: reply (your natural conversational response) and memory (an updated concise memory summary, preserving useful existing facts and adding only clearly stated durable facts). Keep memory concise. If nothing new should be remembered, return the existing memory unchanged.",
         input,
         text: { format: { type: "json_object" } },
         max_output_tokens: 1100
@@ -54,7 +54,7 @@ module.exports = async function handler(req, res) {
         .flatMap(item => item.content)
         .filter(part => part && (part.type === "output_text" || part.type === "text") && typeof part.text === "string")
         .map(part => part.text)
-        .join("\\n")
+        .join("\n")
         .trim();
     }
     if (!output) {
