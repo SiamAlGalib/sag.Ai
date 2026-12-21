@@ -20,7 +20,8 @@ Open Settings in the app and paste a free Gemini API key from https://aistudio.g
 1. Import this repository into Vercel.
 2. Keep the project root as the root directory; no build command is needed.
 3. In **Project → Settings → Environment Variables**, add:
-   - `OPENAI_API_KEY` — your private OpenAI API key.
+   - `GEMINI_API_KEY` — free Google Gemini key; every visitor uses it, so nobody has to paste their own.
+   - `OPENAI_API_KEY` — alternative, used only if there is no Gemini key.
    - `OPENAI_MODEL` — optional; defaults to `gpt-6.3-astra`.
 4. Redeploy after saving the variables.
 
