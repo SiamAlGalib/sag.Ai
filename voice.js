@@ -158,7 +158,7 @@
     const cleanText = String(text || "").trim();
     if (!cleanText) return;
 
-    let voice = callbacks.voice || "g_Kore";
+    let voice = callbacks.voice || "af_heart";
     if (voice.startsWith("g_")) {
       try {
         callbacks.onStatus?.("Preparing NOVA's voice…");

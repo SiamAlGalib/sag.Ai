@@ -32,7 +32,7 @@ Conversation history is stored in the browser and recent messages are sent with 
 
 ## Natural voices
 
-"Natural woman" and "Natural man" use Gemini TTS through `api/tts.js` with the same `GEMINI_API_KEY` as chat. Reply text is sent to Google to make the audio. If it fails or the quota is used up, NOVA uses the on-device voice below.
+Voices are made on the visitor's device by default. The optional "Natural woman" and "Natural man" voices use Gemini TTS through `api/tts.js` with the same `GEMINI_API_KEY` as chat. Reply text is sent to Google to make the audio. If it fails or the quota is used up, NOVA uses the on-device voice below.
 
 ## On-device voice
 
