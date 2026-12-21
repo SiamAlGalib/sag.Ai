@@ -150,6 +150,35 @@
       { ...callbacks, playbackRate: callbacks.speed || 1 }, token);
   }
 
+  // HD voice (Supertonic 3): also runs on the user's device, with a much larger download.
+  const HD_URL = "https://huggingface.co/supertone-oss-archive/supertonic-3/resolve/main";
+  let hdPromise = null;
+
+  async function createHdEngine() {
+    const lib = await import("./supertonic.js");
+    let loaded;
+    try {
+      if (!navigator.gpu) throw new Error("No WebGPU");
+      loaded = await lib.loadTextToSpeech(HD_URL + "/onnx", { executionProviders: ["webgpu"] });
+    } catch (gpuError) {
+      console.warn("NOVA: HD voice on GPU failed; trying CPU.", gpuError);
+      loaded = await lib.loadTextToSpeech(HD_URL + "/onnx", { executionProviders: ["wasm"] });
+    }
+    return { lib, tts: loaded.textToSpeech, styles: {} };
+  }
+
+  async function speakHd(text, name, callbacks, token) {
+    hdPromise = hdPromise || createHdEngine().catch(error => { hdPromise = null; throw error; });
+    const engine = await hdPromise;
+    engine.styles[name] = engine.styles[name] || await engine.lib.loadVoiceStyle([HD_URL + "/voice_styles/" + name + ".json"]);
+    if (token !== speechToken) return;
+    const lang = /[\u0900-\u097F]/.test(text) ? "hi" : /[\u0600-\u06FF]/.test(text) ? "ar" : "en";
+    const { wav } = await engine.tts.call(text, lang, engine.styles[name], 8, callbacks.speed || 1);
+    if (token !== speechToken) return;
+    const blob = new Blob([engine.lib.writeWavFile(wav, engine.tts.sampleRate)], { type: "audio/wav" });
+    await play(blob, Float32Array.from(wav), engine.tts.sampleRate, "NOVA is speaking · HD voice", callbacks, token);
+  }
+
   window.novaStopSpeaking = stop;
 
   window.novaSpeak = async (text, callbacks = {}) => {
@@ -170,6 +199,23 @@
         stopPlayback();
         voice = voice === "g_Puck" ? "am_michael" : "af_heart";
       }
+    }
+
+    // The HD model has no Bangla, so Bangla goes to the device voice below.
+    if (voice.startsWith("hd_")) {
+      const name = voice.slice(3);
+      if (!/[\u0980-\u09FF]/.test(cleanText)) {
+        try {
+          callbacks.onStatus?.("Preparing HD voice. The first time downloads about 400 MB…");
+          await speakHd(cleanText, name, callbacks, token);
+          return;
+        } catch (error) {
+          if (token !== speechToken) return;
+          console.warn("NOVA: HD voice unavailable; using the standard voice.", error);
+          stopPlayback();
+        }
+      }
+      voice = name === "M1" ? "am_michael" : "af_heart";
     }
 
     // Kokoro's model here speaks English only; use the device voice for other scripts.

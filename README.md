@@ -32,7 +32,7 @@ Conversation history is stored in the browser and recent messages are sent with 
 
 ## On-device voice
 
-Settings offers two voices, Woman and Man, both made on the visitor's device.
+Settings offers two voices, Woman and Man, both made on the visitor's device. Optional HD versions use Supertonic 3 (`supertonic.js`, model under the OpenRAIL-M license), about a 400 MB first download from Hugging Face.
 
 NOVA uses Kokoro 82M for local neural text-to-speech in the visitor's browser:
 - WebGPU is tried first; WASM/CPU is used when WebGPU is unavailable or fails.
