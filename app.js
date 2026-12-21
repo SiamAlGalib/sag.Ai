@@ -110,7 +110,7 @@ async function askServer(signal) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal,
-    body: JSON.stringify({ friendName: friend, messages: history.slice(-20), memory: summary })
+    body: JSON.stringify({ friendName: friend, messages: history.slice(-20), memory: summary, lang: prefs.lang })
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Chat isn't available right now. Please try again later.");
