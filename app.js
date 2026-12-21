@@ -14,11 +14,9 @@ const store = {
 function readJSON(key) { try { return JSON.parse(store.get(key) || "null"); } catch { return null; } }
 
 const prefs = Object.assign({ theme: "dusk", speak: true, voice: "af_heart", speed: 1, lang: "" }, readJSON(PREFS_KEY));
-// Voices are made on the user's own device by default. Move anyone who was switched
-// to an online voice back once; they can still choose it in Settings.
-if (!prefs.onDevice) {
-  if (prefs.voice.startsWith("g_")) prefs.voice = prefs.voice === "g_Puck" ? "am_michael" : "af_heart";
-  prefs.onDevice = true;
+// Two voices only, both made on the user's device. Map older choices onto them.
+if (!["af_heart", "am_michael"].includes(prefs.voice)) {
+  prefs.voice = /^(am_|bm_|g_Puck)/.test(prefs.voice) ? "am_michael" : "af_heart";
   store.set(PREFS_KEY, JSON.stringify(prefs));
 }
 const saved = readJSON(MEMORY_KEY) || {};
