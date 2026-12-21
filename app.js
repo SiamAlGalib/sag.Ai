@@ -2,9 +2,9 @@ const $ = id => document.getElementById(id);
 const MEMORY_KEY = "nova:memory:v1";
 const FRIEND_NAME_KEY = "nova:friend-name:v1";
 const PREFS_KEY = "nova:prefs:v1";
-const API_KEY = "nova:gemini-key:v1";
-// Tried in order, so a retired or busy model doesn't stop the chat.
-const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.1-flash-lite"];
+
+// Delete any key saved by an earlier version.
+try { localStorage.removeItem("nova:gemini-key:v1"); } catch {}
 
 const store = {
   get(key) { try { return localStorage.getItem(key); } catch { return null; } },
@@ -104,40 +104,7 @@ function stopAll() {
   setMode("idle");
 }
 
-/* Replies: your own free Gemini key if set, otherwise this site's server. */
-async function askGemini(key, signal) {
-  const instructions = `You are ${friend}, a warm, honest AI friend. Reply in the language the user uses, naturally and concisely. Be supportive without encouraging unhealthy dependence, and say you are an AI when it matters. Never claim to remember anything not supplied. Never save passwords or highly sensitive information. Respect requests to forget.
-Saved memory about the user:
-${summary || "(nothing yet)"}
-Return only JSON with two strings: "reply" (your answer) and "memory" (the saved memory, updated only with lasting facts the user clearly stated).`;
-  let status = 0;
-  for (const model of GEMINI_MODELS) {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      signal,
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: instructions }] },
-        contents: history.slice(-20).map(m => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.content }] })),
-        generationConfig: { responseMimeType: "application/json" }
-      })
-    });
-    const data = await res.json().catch(() => ({}));
-    status = res.status;
-    if (res.ok) {
-      const text = (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("").trim();
-      try { return JSON.parse(text); } catch { return { reply: text }; }
-    }
-    if (![404, 429, 500, 503].includes(status)) {
-      console.warn("Gemini error", status, data.error?.message);
-      break;
-    }
-  }
-  if (status === 429) throw new Error("You've reached the free limit for now. Try again later.");
-  if ([400, 401, 403].includes(status)) throw new Error("Google didn't accept the request. Check your key in Settings.");
-  throw new Error("The AI is busy. Please try again.");
-}
-
+/* Replies come from this site's server, which holds the AI key. */
 async function askServer(signal) {
   const res = await fetch("/api/chat", {
     method: "POST",
@@ -146,7 +113,7 @@ async function askServer(signal) {
     body: JSON.stringify({ friendName: friend, messages: history.slice(-20), memory: summary })
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "To start talking, add your free AI key in Settings (top right).");
+  if (!res.ok) throw new Error(data.error || "Chat isn't available right now. Please try again later.");
   return data;
 }
 
@@ -172,8 +139,7 @@ async function send(text) {
   const timeout = setTimeout(() => request.abort(), 35000);
 
   try {
-    const key = store.get(API_KEY);
-    const data = key ? await askGemini(key, request.signal) : await askServer(request.signal);
+    const data = await askServer(request.signal);
     if (!data.reply) throw new Error("The reply was empty. Please try again.");
     if (run !== generation) throw new DOMException("Stopped", "AbortError");
     if (typeof data.memory === "string") summary = data.memory.slice(0, 4000);
@@ -294,7 +260,6 @@ $("settingsBtn").onclick = () => {
   setHandsFree(false);
   if (recognition) stopAll();
   $("setName").value = friend;
-  $("setKey").value = store.get(API_KEY) || "";
   $("setSpeak").checked = prefs.speak;
   $("setVoice").value = prefs.voice;
   $("setSpeed").value = prefs.speed;
@@ -307,11 +272,6 @@ $("setName").onchange = e => {
   friend = e.target.value.trim() || friend;
   store.set(FRIEND_NAME_KEY, friend);
   $("greeting").textContent = `Hey, I'm ${friend}.`;
-};
-$("setKey").onchange = e => {
-  const key = e.target.value.trim();
-  if (key) store.set(API_KEY, key); else store.remove(API_KEY);
-  toast(key ? "Key saved. Close Settings and say hello." : "Key removed.");
 };
 $("themes").onclick = e => { if (!e.target.dataset.themeId) return; prefs.theme = e.target.dataset.themeId; savePrefs(); applyTheme(); };
 $("setSpeak").onchange = e => { prefs.speak = e.target.checked; savePrefs(); if (!prefs.speak && speaking) stopAll(); };
