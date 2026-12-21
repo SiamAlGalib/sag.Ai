@@ -30,6 +30,10 @@ Use Node.js 20+ and `npx vercel dev`. Put your key in `.env.local`; never commit
 Conversation history is stored in the browser and recent messages are sent with each request. Voice recognition and spoken replies depend on browser support and microphone permission.
 
 
+## Natural voices
+
+"Natural woman" and "Natural man" use Gemini TTS through `api/tts.js` with the same `GEMINI_API_KEY` as chat. Reply text is sent to Google to make the audio. If it fails or the quota is used up, NOVA uses the on-device voice below.
+
 ## On-device voice
 
 NOVA uses Kokoro 82M for local neural text-to-speech in the visitor's browser:

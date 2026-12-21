@@ -13,7 +13,13 @@ const store = {
 };
 function readJSON(key) { try { return JSON.parse(store.get(key) || "null"); } catch { return null; } }
 
-const prefs = Object.assign({ theme: "dusk", speak: true, voice: "af_heart", speed: 1, lang: "" }, readJSON(PREFS_KEY));
+const prefs = Object.assign({ theme: "dusk", speak: true, voice: "g_Kore", speed: 1, lang: "" }, readJSON(PREFS_KEY));
+// Move people who saved an older voice to the natural one once; they can still switch back.
+if (!prefs.naturalVoice) {
+  if (prefs.voice !== "device") prefs.voice = /^(am|bm)_/.test(prefs.voice) ? "g_Puck" : "g_Kore";
+  prefs.naturalVoice = true;
+  store.set(PREFS_KEY, JSON.stringify(prefs));
+}
 const saved = readJSON(MEMORY_KEY) || {};
 let summary = typeof saved.summary === "string" ? saved.summary.slice(0, 4000) : "";
 let history = (Array.isArray(saved.messages) ? saved.messages : [])

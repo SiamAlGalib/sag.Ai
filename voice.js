@@ -1,12 +1,14 @@
 /* NOVA local voice engine.
- * Kokoro runs in the visitor's browser (WebGPU when available, WASM otherwise).
- * No generated audio is uploaded to the server.
+ * "g_" voices are natural Gemini voices made by api/tts.js.
+ * Kokoro runs in the visitor's browser (WebGPU when available, WASM otherwise)
+ * and is the backup, followed by the device's built-in voice.
  */
 (() => {
   let enginePromise = null;
   let activeAudio = null;
   let activeUrl = null;
   let speechToken = 0;
+  let request = null;
   let levelTimer = null;
 
   // Reports how loud the voice is right now, so the face can move its mouth.
@@ -15,8 +17,7 @@
     levelTimer = setInterval(() => callbacks.onLevel?.(read()), 60);
   }
 
-  function stop() {
-    speechToken++;
+  function stopPlayback() {
     clearInterval(levelTimer);
     if (activeAudio) {
       activeAudio.pause();
@@ -27,6 +28,12 @@
       URL.revokeObjectURL(activeUrl);
       activeUrl = null;
     }
+  }
+
+  function stop() {
+    speechToken++;
+    request?.abort();
+    stopPlayback();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }
 
@@ -91,6 +98,58 @@
     window.speechSynthesis.speak(utterance);
   }
 
+  async function play(blob, samples, rate, label, callbacks, token) {
+    activeUrl = URL.createObjectURL(blob);
+    const audio = new Audio(activeUrl);
+    activeAudio = audio;
+    audio.playbackRate = callbacks.playbackRate || 1;
+
+    await new Promise((resolve, reject) => {
+      audio.onplaying = () => {
+        callbacks.onStart?.(label);
+        trackLevel(() => {
+          const start = Math.floor(audio.currentTime * rate);
+          const slice = samples.subarray(start, start + 1024);
+          let sum = 0;
+          for (const v of slice) sum += v * v;
+          return slice.length ? Math.min(1, Math.sqrt(sum / slice.length) * 6) : 0;
+        }, callbacks);
+      };
+      audio.onended = resolve;
+      audio.onerror = () => reject(new Error("Voice playback failed."));
+      audio.play().catch(reject);
+    });
+
+    clearInterval(levelTimer);
+    if (token === speechToken) callbacks.onEnd?.();
+  }
+
+  // Natural voice made by the server (api/tts.js). Speaks English, Bangla, Hindi and Arabic.
+  async function speakOnline(text, voice, callbacks, token) {
+    request = new AbortController();
+    const timeout = setTimeout(() => request?.abort(), 28000);
+    let response, buffer;
+    try {
+      response = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, voice }),
+        signal: request.signal
+      });
+      if (!response.ok) throw new Error("Voice service returned " + response.status);
+      buffer = await response.arrayBuffer();
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (token !== speechToken) return;
+    // 16-bit mono PCM after the 44-byte WAV header, scaled for the mouth movement.
+    const pcm = new Int16Array(buffer, 44, Math.floor((buffer.byteLength - 44) / 2));
+    const samples = Float32Array.from(pcm, v => v / 32768);
+    const rate = new DataView(buffer).getUint32(24, true);
+    await play(new Blob([buffer], { type: "audio/wav" }), samples, rate, "NOVA is speaking",
+      { ...callbacks, playbackRate: callbacks.speed || 1 }, token);
+  }
+
   window.novaStopSpeaking = stop;
 
   window.novaSpeak = async (text, callbacks = {}) => {
@@ -99,8 +158,22 @@
     const cleanText = String(text || "").trim();
     if (!cleanText) return;
 
+    let voice = callbacks.voice || "g_Kore";
+    if (voice.startsWith("g_")) {
+      try {
+        callbacks.onStatus?.("Preparing NOVA's voice…");
+        await speakOnline(cleanText, voice.slice(2), callbacks, token);
+        return;
+      } catch (error) {
+        if (token !== speechToken) return;
+        console.warn("NOVA: natural voice unavailable; using a backup voice.", error);
+        stopPlayback();
+        voice = voice === "g_Puck" ? "am_michael" : "af_heart";
+      }
+    }
+
     // Kokoro's model here speaks English only; use the device voice for other scripts.
-    if (callbacks.voice === "device" || /[\u0600-\u06FF\u0900-\u09FF]/.test(cleanText)) {
+    if (voice === "device" || /[\u0600-\u06FF\u0900-\u09FF]/.test(cleanText)) {
       nativeFallback(cleanText, callbacks, token);
       return;
     }
@@ -111,40 +184,15 @@
       if (token !== speechToken) return;
 
       callbacks.onStatus?.("Generating voice on your device (" + mode + ")…");
-      const result = await tts.generate(cleanText, { voice: callbacks.voice || "af_heart", speed: callbacks.speed || 1 });
+      const result = await tts.generate(cleanText, { voice, speed: callbacks.speed || 1 });
       if (token !== speechToken) return;
 
-      const blob = result.toBlob();
-      activeUrl = URL.createObjectURL(blob);
-      const audio = new Audio(activeUrl);
-      activeAudio = audio;
-
-      await new Promise((resolve, reject) => {
-        audio.onplaying = () => {
-          callbacks.onStart?.("NOVA is speaking · local " + mode + " voice");
-          const samples = result.audio, rate = result.sampling_rate;
-          trackLevel(() => {
-            const start = Math.floor(audio.currentTime * rate);
-            const slice = samples.subarray(start, start + 1024);
-            let sum = 0;
-            for (const v of slice) sum += v * v;
-            return slice.length ? Math.min(1, Math.sqrt(sum / slice.length) * 6) : 0;
-          }, callbacks);
-        };
-        audio.onended = resolve;
-        audio.onerror = () => reject(new Error("Local voice playback failed."));
-        audio.play().catch(reject);
-      });
-
-      clearInterval(levelTimer);
-      if (token === speechToken) callbacks.onEnd?.();
+      await play(result.toBlob(), result.audio, result.sampling_rate, "NOVA is speaking · local " + mode + " voice", callbacks, token);
     } catch (error) {
       if (token !== speechToken) return;
       clearInterval(levelTimer);
       console.warn("NOVA: local voice unavailable; using built-in speech fallback.", error);
-      if (activeUrl) URL.revokeObjectURL(activeUrl);
-      activeUrl = null;
-      activeAudio = null;
+      stopPlayback();
       callbacks.onStatus?.("Local voice unavailable. Switching to your browser's built-in voice…");
       nativeFallback(cleanText, callbacks, token);
     }
