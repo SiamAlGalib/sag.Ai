@@ -11,10 +11,6 @@ Voice-first AI companion interface with a secure serverless chat endpoint.
 
 Files: `index.html`, `styles.css`, `app.js`, `face.js`, `voice.js`, `api/chat.js`.
 
-## Free chat without a server
-
-Open Settings in the app and paste a free Gemini API key from https://aistudio.google.com/apikey. This works on GitHub Pages. The key stays in that browser; never commit it.
-
 ## Deploy
 
 1. Import this repository into Vercel.
