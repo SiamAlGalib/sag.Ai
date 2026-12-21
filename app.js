@@ -13,7 +13,7 @@ const store = {
 };
 function readJSON(key) { try { return JSON.parse(store.get(key) || "null"); } catch { return null; } }
 
-const prefs = Object.assign({ theme: "dusk", speak: true, voice: "af_heart", speed: 1, lang: "" }, readJSON(PREFS_KEY));
+const prefs = Object.assign({ theme: "dawn", speak: true, voice: "af_heart", speed: 1, lang: "" }, readJSON(PREFS_KEY));
 // Two voices only, both made on the user's device. Map older choices onto them.
 if (!["af_heart", "am_michael", "hd_F1", "hd_M1"].includes(prefs.voice)) {
   prefs.voice = /^(am_|bm_|g_Puck)/.test(prefs.voice) ? "am_michael" : "af_heart";
