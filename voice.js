@@ -7,9 +7,17 @@
   let activeAudio = null;
   let activeUrl = null;
   let speechToken = 0;
+  let levelTimer = null;
+
+  // Reports how loud the voice is right now, so the face can move its mouth.
+  function trackLevel(read, callbacks) {
+    clearInterval(levelTimer);
+    levelTimer = setInterval(() => callbacks.onLevel?.(read()), 60);
+  }
 
   function stop() {
     speechToken++;
+    clearInterval(levelTimer);
     if (activeAudio) {
       activeAudio.pause();
       activeAudio.src = "";
@@ -60,15 +68,22 @@
       return;
     }
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 1;
+    utterance.rate = callbacks.speed || 1;
+    // Pick a voice language from the script, so Bangla, Hindi and Arabic are read correctly.
+    utterance.lang = /[\u0980-\u09FF]/.test(text) ? "bn-BD" : /[\u0900-\u097F]/.test(text) ? "hi-IN" : /[\u0600-\u06FF]/.test(text) ? "ar-SA" : "en-US";
     utterance.onstart = () => {
-      if (token === speechToken) callbacks.onStart?.("Using your device's built-in voice");
+      if (token !== speechToken) return;
+      callbacks.onStart?.("Using your device's built-in voice");
+      trackLevel(() => 0.2 + Math.random() * 0.6, callbacks);
     };
     utterance.onend = () => {
-      if (token === speechToken) callbacks.onEnd?.();
+      if (token !== speechToken) return;
+      clearInterval(levelTimer);
+      callbacks.onEnd?.();
     };
     utterance.onerror = event => {
       if (token === speechToken) {
+        clearInterval(levelTimer);
         callbacks.onError?.(new Error(event.error || "Speech playback failed."));
         callbacks.onEnd?.();
       }
@@ -84,13 +99,19 @@
     const cleanText = String(text || "").trim();
     if (!cleanText) return;
 
+    // Kokoro's model here speaks English only; use the device voice for other scripts.
+    if (callbacks.voice === "device" || /[\u0600-\u06FF\u0900-\u09FF]/.test(cleanText)) {
+      nativeFallback(cleanText, callbacks, token);
+      return;
+    }
+
     try {
       callbacks.onStatus?.("Preparing NOVA's on-device voice…");
       const { tts, mode } = await getEngine();
       if (token !== speechToken) return;
 
       callbacks.onStatus?.("Generating voice on your device (" + mode + ")…");
-      const result = await tts.generate(cleanText, { voice: "af_heart", speed: 1 });
+      const result = await tts.generate(cleanText, { voice: callbacks.voice || "af_heart", speed: callbacks.speed || 1 });
       if (token !== speechToken) return;
 
       const blob = result.toBlob();
@@ -99,15 +120,27 @@
       activeAudio = audio;
 
       await new Promise((resolve, reject) => {
-        audio.onplaying = () => callbacks.onStart?.("NOVA is speaking · local " + mode + " voice");
+        audio.onplaying = () => {
+          callbacks.onStart?.("NOVA is speaking · local " + mode + " voice");
+          const samples = result.audio, rate = result.sampling_rate;
+          trackLevel(() => {
+            const start = Math.floor(audio.currentTime * rate);
+            const slice = samples.subarray(start, start + 1024);
+            let sum = 0;
+            for (const v of slice) sum += v * v;
+            return slice.length ? Math.min(1, Math.sqrt(sum / slice.length) * 6) : 0;
+          }, callbacks);
+        };
         audio.onended = resolve;
         audio.onerror = () => reject(new Error("Local voice playback failed."));
         audio.play().catch(reject);
       });
 
+      clearInterval(levelTimer);
       if (token === speechToken) callbacks.onEnd?.();
     } catch (error) {
       if (token !== speechToken) return;
+      clearInterval(levelTimer);
       console.warn("NOVA: local voice unavailable; using built-in speech fallback.", error);
       if (activeUrl) URL.revokeObjectURL(activeUrl);
       activeUrl = null;
