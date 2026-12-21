@@ -39,9 +39,11 @@ function toast(message) {
 
 function setMode(mode, label) {
   window.novaFace?.setMode(mode);
-  $("statusText").textContent = label || { idle: "Ready", listening: "Listening", thinking: "Thinking", speaking: "Speaking" }[mode];
+  $("statusText").textContent = label || { idle: "Ready", listening: "Listening", thinking: "Processing", speaking: "Speaking" }[mode];
   $("micBtn").classList.toggle("active", mode !== "idle");
   $("micBtn").setAttribute("aria-label", mode === "idle" ? "Start listening" : "Stop");
+  if (mode !== "speaking") stopBargeIn();
+  updateWakeLock();
 }
 
 function addMessage(text, role, extra) {
@@ -75,6 +77,58 @@ function enterVoice() {
   renderHistory();
 }
 
+/* Keep the screen on during a conversation: browsers can't use the mic once it's off. */
+let wakeLock = null, wakePending = false;
+async function updateWakeLock() {
+  const wanted = () => !document.hidden && (handsFree || recognition || speaking || busy);
+  if (!navigator.wakeLock || wakePending) return;
+  if (!wanted()) { wakeLock?.release().catch(() => {}); wakeLock = null; return; }
+  if (wakeLock && !wakeLock.released) return;
+  wakePending = true;
+  try { wakeLock = await navigator.wakeLock.request("screen"); } catch {}
+  wakePending = false;
+  if (!wanted()) { wakeLock?.release().catch(() => {}); wakeLock = null; }
+}
+
+/* Talk over the reply to stop it (hands-free only). Echo cancellation keeps
+   NOVA's own voice from counting, and only a sustained louder sound does. */
+let barge = null, audioContext = null;
+async function startBargeIn() {
+  stopBargeIn();
+  if (!handsFree || !Recognition || !navigator.mediaDevices?.getUserMedia) return;
+  const session = barge = {};
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (barge !== session) return stream.getTracks().forEach(t => t.stop());
+    session.stream = stream;
+    audioContext = audioContext || new AudioContext();
+    await audioContext.resume();
+    if (barge !== session) return;
+    const analyser = audioContext.createAnalyser();
+    analyser.fftSize = 1024;
+    session.source = audioContext.createMediaStreamSource(stream);
+    session.source.connect(analyser);
+    const data = new Float32Array(analyser.fftSize);
+    let loud = 0, ticks = 0;
+    session.timer = setInterval(() => {
+      analyser.getFloatTimeDomainData(data);
+      const level = Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length);
+      loud = level > 0.06 ? loud + 1 : 0;
+      // Skip the first half second while echo cancellation settles.
+      if (++ticks > 10 && loud >= 5) { stopAll(); listen(); }
+    }, 50);
+  } catch (error) {
+    console.warn("NOVA: talk-to-interrupt is unavailable.", error);
+  }
+}
+function stopBargeIn() {
+  if (!barge) return;
+  clearInterval(barge.timer);
+  barge.source?.disconnect();
+  barge.stream?.getTracks().forEach(t => t.stop());
+  barge = null;
+}
+
 /* Speech output */
 function finishSpeaking() {
   speaking = false;
@@ -87,12 +141,12 @@ function speak(text, force) {
   if (!force && !prefs.speak) return finishSpeaking();
   if (!window.novaSpeak) return finishSpeaking();
   speaking = true;
-  setMode("thinking", "Preparing voice");
+  setMode("thinking");
   window.novaSpeak(text, {
     voice: prefs.voice,
     speed: prefs.speed,
-    onStatus: message => setMode("thinking", message),
-    onStart: () => setMode("speaking"),
+    onStatus: () => setMode("thinking"),
+    onStart: () => { setMode("speaking"); startBargeIn(); },
     onLevel: v => window.novaFace?.setLevel(v),
     onEnd: () => { if (speaking) finishSpeaking(); },
     onError: e => { console.warn(e); toast("Voice playback isn't available. You can still read the reply."); }
@@ -180,6 +234,7 @@ async function send(text) {
 /* Speech input */
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+let quietSince = 0;
 function listen() {
   if (!Recognition) {
     setHandsFree(false);
@@ -192,6 +247,7 @@ function listen() {
   let heard = "";
   r.lang = prefs.lang || navigator.language || "en-US";
   r.interimResults = true;
+  let quiet = false;
   r.onstart = () => setMode("listening");
   r.onresult = e => {
     let interim = "";
@@ -202,6 +258,8 @@ function listen() {
     $("caption").textContent = interim || heard;
   };
   r.onerror = e => {
+    // Silence isn't a failure in hands-free: keep listening.
+    if (handsFree && e.error === "no-speech") { quiet = true; return; }
     setHandsFree(false);
     if (e.error === "not-allowed") toast("Allow microphone access in your browser to talk.");
     else $("caption").textContent = "I couldn't hear anything. Tap the microphone to try again.";
@@ -209,17 +267,24 @@ function listen() {
   r.onend = () => {
     if (recognition !== r) return;
     recognition = null;
+    if (heard.trim()) { quietSince = 0; setMode("idle"); send(heard); return; }
+    quietSince = quietSince || Date.now();
+    // Listen again, but give up after 3 quiet minutes to save battery.
+    if (handsFree && Date.now() - quietSince < 180000) { setTimeout(listen, quiet ? 250 : 800); return; }
+    if (handsFree) { setHandsFree(false); $("caption").textContent = "Hands-free paused because it was quiet."; }
     setMode("idle");
-    if (heard.trim()) send(heard);
-    else if (handsFree) { setHandsFree(false); $("caption").textContent = "Hands-free paused because it was quiet."; }
   };
   try { r.start(); } catch { recognition = null; toast("Couldn't start the microphone. Please try again."); }
 }
 
 function setHandsFree(on) {
   handsFree = on;
+  quietSince = 0;
+  if (on) { audioContext = audioContext || new AudioContext(); audioContext.resume(); }
+  else stopBargeIn();
+  updateWakeLock();
   $("handsFreeBtn").setAttribute("aria-pressed", String(on));
-  $("modeNote").textContent = on ? "Hands-free is on. The mic reopens after each reply." : "Hands-free is off";
+  $("modeNote").textContent = on ? "Hands-free is on. Talk any time, even while I'm answering." : "Hands-free is off";
 }
 
 /* Interface */
@@ -259,7 +324,16 @@ $("textForm").onsubmit = e => {
 };
 $("starters").onclick = e => { if (e.target.matches("button")) send(e.target.textContent); };
 addEventListener("keydown", e => { if (e.key === "Escape") closeChat(); });
-document.addEventListener("visibilitychange", () => { if (document.hidden && recognition) { setHandsFree(false); stopAll(); } });
+document.addEventListener("visibilitychange", () => {
+  // The mic stops when the page is hidden; hands-free picks up again on return.
+  if (document.hidden) {
+    stopBargeIn();
+    if (recognition) { const r = recognition; recognition = null; r.abort(); setMode("idle"); }
+  } else {
+    updateWakeLock();
+    if (handsFree && !speaking && !busy) { quietSince = 0; listen(); }
+  }
+});
 
 $("settingsBtn").onclick = () => {
   setHandsFree(false);
