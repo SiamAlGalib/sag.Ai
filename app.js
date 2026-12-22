@@ -13,7 +13,7 @@ const store = {
 };
 function readJSON(key) { try { return JSON.parse(store.get(key) || "null"); } catch { return null; } }
 
-const prefs = Object.assign({ theme: "dawn", speak: true, voice: "af_heart", speed: 1, lang: "" }, readJSON(PREFS_KEY));
+const prefs = Object.assign({ theme: "dusk", speak: true, voice: "af_heart", speed: 1, lang: "" }, readJSON(PREFS_KEY));
 // Two voices only, both made on the user's device. Map older choices onto them.
 if (!["af_heart", "am_michael", "hd_F1", "hd_M1"].includes(prefs.voice)) {
   prefs.voice = /^(am_|bm_|g_Puck)/.test(prefs.voice) ? "am_michael" : "af_heart";
@@ -39,6 +39,7 @@ function toast(message) {
 
 function setMode(mode, label) {
   window.novaFace?.setMode(mode);
+  document.body.dataset.mode = mode;
   $("statusText").textContent = label || { idle: "Ready", listening: "Listening", thinking: "Processing", speaking: "Speaking" }[mode];
   $("micBtn").classList.toggle("active", mode !== "idle");
   $("micBtn").setAttribute("aria-label", mode === "idle" ? "Start listening" : "Stop");
@@ -62,7 +63,7 @@ function addMessage(text, role, extra) {
   $("messages").scrollTop = $("messages").scrollHeight;
   return el;
 }
-const replyMessage = text => addMessage(text, "assistant", { label: "Play", run: () => { stopAll(); speak(text, true); } });
+const replyMessage = text => addMessage(text, "assistant", { label: "Play", run: () => { if (busy) return; stopAll(); speak(text, true); } });
 
 function renderHistory() {
   $("messages").replaceChildren();
@@ -185,7 +186,8 @@ async function send(text) {
   busy = true;
   $("sendBtn").disabled = true;
   $("starters").hidden = true;
-  history.push({ role: "user", content: text.slice(0, 4000) });
+  const entry = { role: "user", content: text.slice(0, 4000) };
+  history.push(entry);
   saveMemory();
   const mine = addMessage(text, "user");
   const typing = addMessage("", "assistant");
@@ -210,6 +212,8 @@ async function send(text) {
     $("caption").textContent = reply;
     speak(reply);
   } catch (error) {
+    // The chat was cleared while we waited: nothing to restore.
+    if (!history.includes(entry)) return false;
     history.pop();
     saveMemory();
     typing.remove();
@@ -249,7 +253,7 @@ function listen() {
   r.lang = prefs.lang || navigator.language || "en-US";
   r.interimResults = true;
   let quiet = false;
-  r.onstart = () => setMode("listening");
+  r.onstart = () => { if (recognition === r) setMode("listening"); };
   r.onresult = e => {
     let interim = "";
     micErrors = 0;
@@ -260,6 +264,8 @@ function listen() {
     $("caption").textContent = interim || heard;
   };
   r.onerror = e => {
+    // Ignore a session we already stopped ourselves.
+    if (recognition !== r) return;
     // Silence isn't a failure in hands-free: keep listening.
     if (handsFree && ["no-speech", "aborted", "audio-capture", "network"].includes(e.error) && ++micErrors < 5) { quiet = true; return; }
     setHandsFree(false);

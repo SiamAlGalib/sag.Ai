@@ -60,7 +60,7 @@
     const blur = k => r * k * dpr;
 
     // Glow behind the robot.
-    const glow = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * (1.7 + energy * 0.25));
+    const glow = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, Math.max(r * 0.7, Math.min(r * (1.7 + energy * 0.25), cx, w - cx, cy, h - cy)));
     glow.addColorStop(0, mix(a, "#ffffff", 0.1, 0.42 + energy * 0.18));
     glow.addColorStop(1, mix(a, "#ffffff", 0.1, 0));
     ctx.fillStyle = glow;
