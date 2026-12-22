@@ -68,34 +68,68 @@
     return enginePromise;
   }
 
+  // Some browsers cut off long utterances, so speak a few sentences at a time.
+  function chunks(text, max = 160) {
+    const out = [];
+    let cur = "";
+    for (const sentence of text.match(/[^.!?।؟\n]+[.!?।؟\n]*|[.!?।؟\n]+/g) || [text]) {
+      for (const word of (sentence.length > max ? sentence.split(/(?<= )/) : [sentence])) {
+        if (cur && cur.length + word.length > max) { out.push(cur); cur = ""; }
+        cur += word;
+      }
+    }
+    if (cur.trim()) out.push(cur);
+    return out;
+  }
+
+  // Don't read formatting marks or emoji aloud.
+  const speakable = text => String(text || "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_#`~]+/g, " ")
+    .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+
   function nativeFallback(text, callbacks, token) {
     if (!("speechSynthesis" in window)) {
       callbacks.onError?.(new Error("This browser has no supported speech engine."));
       callbacks.onEnd?.();
       return;
     }
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = callbacks.speed || 1;
     // Pick a voice language from the script, so Bangla, Hindi and Arabic are read correctly.
-    utterance.lang = /[\u0980-\u09FF]/.test(text) ? "bn-BD" : /[\u0900-\u097F]/.test(text) ? "hi-IN" : /[\u0600-\u06FF]/.test(text) ? "ar-SA" : "en-US";
-    utterance.onstart = () => {
-      if (token !== speechToken) return;
-      callbacks.onStart?.("Using your device's built-in voice");
-      trackLevel(() => 0.2 + Math.random() * 0.6, callbacks);
-    };
-    utterance.onend = () => {
-      if (token !== speechToken) return;
-      clearInterval(levelTimer);
-      callbacks.onEnd?.();
-    };
-    utterance.onerror = event => {
-      if (token === speechToken) {
+    const lang = /[\u0980-\u09FF]/.test(text) ? "bn-BD" : /[\u0900-\u097F]/.test(text) ? "hi-IN" : /[\u0600-\u06FF]/.test(text) ? "ar-SA" : "en-US";
+    const voices = window.speechSynthesis.getVoices();
+    if (lang !== "en-US" && voices.length && !voices.some(v => v.lang.toLowerCase().startsWith(lang.slice(0, 2)))) {
+      const name = { bn: "Bangla", hi: "Hindi", ar: "Arabic" }[lang.slice(0, 2)];
+      callbacks.onNotice?.(`Your device has no ${name} voice. Add one in your phone's text-to-speech settings.`);
+    }
+    const parts = chunks(text);
+    let started = false;
+    const next = i => {
+      const utterance = new SpeechSynthesisUtterance(parts[i]);
+      utterance.rate = callbacks.speed || 1;
+      utterance.lang = lang;
+      utterance.onstart = () => {
+        if (token !== speechToken || started) return;
+        started = true;
+        callbacks.onStart?.("Using your device's built-in voice");
+        trackLevel(() => 0.2 + Math.random() * 0.6, callbacks);
+      };
+      utterance.onend = () => {
+        if (token !== speechToken) return;
+        if (i + 1 < parts.length) return next(i + 1);
+        clearInterval(levelTimer);
+        callbacks.onEnd?.();
+      };
+      utterance.onerror = event => {
+        if (token !== speechToken) return;
         clearInterval(levelTimer);
         callbacks.onError?.(new Error(event.error || "Speech playback failed."));
         callbacks.onEnd?.();
-      }
+      };
+      window.speechSynthesis.speak(utterance);
     };
-    window.speechSynthesis.speak(utterance);
+    next(0);
   }
 
   async function play(blob, samples, rate, label, callbacks, token) {
@@ -184,8 +218,8 @@
   window.novaSpeak = async (text, callbacks = {}) => {
     stop();
     const token = speechToken;
-    const cleanText = String(text || "").trim();
-    if (!cleanText) return;
+    const cleanText = speakable(text);
+    if (!cleanText) { callbacks.onEnd?.(); return; }
 
     let voice = callbacks.voice || "af_heart";
     if (voice.startsWith("g_")) {

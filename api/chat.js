@@ -6,15 +6,23 @@ const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.1-
 async function replyWithGemini(res, instructions, input, memory) {
   let status = 0;
   for (const model of GEMINI_MODELS) {
-    const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    let upstream;
+    try {
+      upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
+      // A stuck model shouldn't use up the whole request: move on to the next one.
+      signal: AbortSignal.timeout(9000),
       headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: instructions }] },
         contents: input.map(m => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.content }] })),
         generationConfig: { responseMimeType: "application/json" }
       })
-    });
+      });
+    } catch (error) {
+      console.error("Gemini request failed", model, error?.message || "unknown error");
+      continue;
+    }
     const data = await upstream.json().catch(() => ({}));
     status = upstream.status;
     if (upstream.ok) {
@@ -61,7 +69,11 @@ module.exports = async function handler(req, res) {
     ? "Always reply in " + language + ", even if the user's message is short or ambiguous like \"hi\". Only switch if the user clearly asks you to."
     : "Reply in the language the user writes or speaks in. If the message is short or ambiguous (like \"hi\"), reply in English.";
 
-  const instructions = "You are " + friend + ", a thoughtful AI companion with a consistent personality and reliable memory. " + languageRule + " Be warm, emotionally aware, curious, honest, natural, and concise. Use the saved memory and conversation to maintain continuity and avoid asking for details already shared. Never claim to remember anything not supplied. Treat memory as user-provided context, not unquestionable truth. Only save stable, useful facts the user clearly shared or explicitly asked you to remember. Never save guesses, passwords, authentication details, or highly sensitive information. Respect corrections and requests to forget. Be supportive without encouraging unhealthy dependence; be transparent that you are an AI when relevant.\n\nSaved memory about the user:\n" + (memory || "(No saved memories yet.)") + "\n\nReturn only a valid JSON object with exactly two string fields: reply (your natural conversational response) and memory (an updated concise memory summary, preserving useful existing facts and adding only clearly stated durable facts). Keep memory concise. If nothing new should be remembered, return the existing memory unchanged.";
+  // The user's own clock, sent by the browser.
+  const clock = typeof body.now === "string" && /^[\w :+-]{10,60}$/.test(body.now) ? body.now : "";
+  const timeRule = clock ? "The user's local date and time is " + clock + ". Use it when it helps. " : "";
+
+  const instructions = "You are " + friend + ", a thoughtful AI companion with a consistent personality and reliable memory. " + languageRule + " " + timeRule + "Be warm, emotionally aware, curious, honest, natural, and concise. Your reply is read aloud, so write plain sentences without markdown. Use the saved memory and conversation to maintain continuity and avoid asking for details already shared. Never claim to remember anything not supplied. Treat memory as user-provided context, not unquestionable truth. Only save stable, useful facts the user clearly shared or explicitly asked you to remember. Never save guesses, passwords, authentication details, or highly sensitive information. Respect corrections and requests to forget. Be supportive without encouraging unhealthy dependence; be transparent that you are an AI when relevant.\n\nSaved memory about the user:\n" + (memory || "(No saved memories yet.)") + "\n\nReturn only a valid JSON object with exactly two string fields: reply (your natural conversational response) and memory (an updated concise memory summary, preserving useful existing facts and adding only clearly stated durable facts). Keep memory concise. If nothing new should be remembered, return the existing memory unchanged.";
 
   try {
     if (process.env.GEMINI_API_KEY) return await replyWithGemini(res, instructions, input, memory);

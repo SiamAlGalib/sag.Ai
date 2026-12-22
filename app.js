@@ -149,6 +149,7 @@ function speak(text, force) {
     onStatus: () => setMode("thinking"),
     onStart: () => { setMode("speaking"); startBargeIn(); },
     onLevel: v => window.novaFace?.setLevel(v),
+    onNotice: toast,
     onEnd: () => { if (speaking) finishSpeaking(); },
     onError: e => { console.warn(e); toast("Voice playback isn't available. You can still read the reply."); }
   });
@@ -170,7 +171,7 @@ async function askServer(signal) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal,
-    body: JSON.stringify({ friendName: friend, messages: history.slice(-20), memory: summary, lang: prefs.lang })
+    body: JSON.stringify({ friendName: friend, messages: history.slice(-20), memory: summary, lang: prefs.lang, now: new Date().toString().slice(0, 33) })
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Chat isn't available right now. Please try again later.");
