@@ -63,7 +63,7 @@ function addMessage(text, role, extra) {
   $("messages").scrollTop = $("messages").scrollHeight;
   return el;
 }
-const replyMessage = text => addMessage(text, "assistant", { label: "Play", run: () => { stopAll(); speak(text, true); } });
+const replyMessage = text => addMessage(text, "assistant", { label: "Play", run: () => { if (busy) return; stopAll(); speak(text, true); } });
 
 function renderHistory() {
   $("messages").replaceChildren();
@@ -186,7 +186,8 @@ async function send(text) {
   busy = true;
   $("sendBtn").disabled = true;
   $("starters").hidden = true;
-  history.push({ role: "user", content: text.slice(0, 4000) });
+  const entry = { role: "user", content: text.slice(0, 4000) };
+  history.push(entry);
   saveMemory();
   const mine = addMessage(text, "user");
   const typing = addMessage("", "assistant");
@@ -211,6 +212,8 @@ async function send(text) {
     $("caption").textContent = reply;
     speak(reply);
   } catch (error) {
+    // The chat was cleared while we waited: nothing to restore.
+    if (!history.includes(entry)) return false;
     history.pop();
     saveMemory();
     typing.remove();
@@ -250,7 +253,7 @@ function listen() {
   r.lang = prefs.lang || navigator.language || "en-US";
   r.interimResults = true;
   let quiet = false;
-  r.onstart = () => setMode("listening");
+  r.onstart = () => { if (recognition === r) setMode("listening"); };
   r.onresult = e => {
     let interim = "";
     micErrors = 0;
@@ -261,6 +264,8 @@ function listen() {
     $("caption").textContent = interim || heard;
   };
   r.onerror = e => {
+    // Ignore a session we already stopped ourselves.
+    if (recognition !== r) return;
     // Silence isn't a failure in hands-free: keep listening.
     if (handsFree && ["no-speech", "aborted", "audio-capture", "network"].includes(e.error) && ++micErrors < 5) { quiet = true; return; }
     setHandsFree(false);
