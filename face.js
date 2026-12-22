@@ -5,6 +5,7 @@
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let mode = "idle", level = 0, open = 0, energy = 0, nextBlink = 2000, look = { x: 0, y: 0 }, gaze = { x: 0, y: 0 };
   let movedAt = -1e9, tappedAt = -1e9;
+  let talk = 0; // 0 = quiet, 1 = talking; eased so gestures start and stop smoothly
 
   window.novaFace = { setMode: m => { mode = m; }, setLevel: v => { level = v; } };
   addEventListener("pointermove", e => {
@@ -51,6 +52,11 @@
     const target = { idle: 0.2, listening: 0.6, thinking: 0.4, speaking: 0.8 }[mode] ?? 0.2;
     energy = ease(energy, target, 0.06);
     open = ease(open, mode === "speaking" ? level : 0, 0.35);
+    talk = ease(talk, mode === "speaking" && !calm.matches ? 1 : 0, 0.07);
+    // Talking style: nod on the words, sway and tilt slowly.
+    const nod = (Math.sin(t * 5.2) * 0.018 + open * 0.05) * talk;
+    const sway = Math.sin(t * 1.3) * 0.05 * talk;
+    const tilt = (Math.sin(t * 1.9) * 0.05 + Math.sin(t * 3.1) * 0.02) * talk;
     // Look around on its own when the pointer has been still for a while.
     const aim = now - movedAt > 4000 ? { x: Math.sin(t * 0.7) * 0.9, y: Math.sin(t * 0.43) * 0.5 } : look;
     gaze.x = ease(gaze.x, aim.x, 0.08);
@@ -97,10 +103,32 @@
       ctx.globalAlpha = 1;
     }
 
+    // Hands come up and gesture while talking, taking turns.
+    if (talk > 0.02) {
+      for (const side of [-1, 1]) {
+        const beat = Math.max(0, Math.sin(t * 2.4 + (side > 0 ? Math.PI : 0)));
+        ctx.save();
+        ctx.globalAlpha = talk;
+        ctx.translate(cx + side * r * (1.23 + beat * 0.04), cy + r * (0.95 - 0.35 * talk - beat * 0.3 - open * 0.08));
+        ctx.rotate(side * (0.25 + beat * 0.45) + Math.sin(t * 6 + side) * 0.1 * beat);
+        ctx.fillStyle = "#2a2c39";
+        ctx.strokeStyle = led;
+        ctx.lineWidth = Math.max(1.5, r * 0.02);
+        rr(-r * 0.11, -r * 0.13, r * 0.22, r * 0.27, r * 0.1);
+        ctx.fill();
+        ctx.stroke();
+        // Thumb.
+        rr(-side * r * 0.16 - r * 0.04, -r * 0.05, r * 0.08, r * 0.15, r * 0.04);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // Everything below is drawn around the head's centre, with a slight tilt toward the pointer.
     ctx.save();
-    ctx.translate(cx, cy - hop * r * 0.18);
-    ctx.rotate((thinking ? Math.sin(t * 1.6) * 0.03 : gaze.x * 0.035) + wiggle);
+    ctx.translate(cx + sway * r, cy - hop * r * 0.18 + nod * r);
+    ctx.rotate((thinking ? Math.sin(t * 1.6) * 0.03 : gaze.x * 0.035) + wiggle + tilt);
 
     // Antenna.
     ctx.strokeStyle = "#2a2c38";
@@ -211,7 +239,20 @@
     const gy = thinking ? -r * 0.04 : gaze.y * r * 0.035;
     const eyeW = r * 0.2, baseH = r * (listening ? 0.36 : 0.3);
     const vcy = vy + vh / 2;
+    // Now and then while talking, the eyes curve into a happy ^ ^.
+    const happy = speaking && talk > 0.5 && t % 4.5 > 3.6;
     for (const side of [-1, 1]) {
+      if (happy) {
+        ctx.shadowColor = led;
+        ctx.shadowBlur = blur(0.16);
+        ctx.strokeStyle = led;
+        ctx.lineWidth = r * 0.075;
+        ctx.beginPath();
+        ctx.arc(side * r * 0.33 + gx, vcy + gy + r * 0.06, r * 0.11, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        continue;
+      }
       const sh = thinking && side === 1 ? 0.7 : 1;
       const eh = Math.max(baseH * sh * Math.max(blink, 0.08), r * 0.03);
       const ex = side * r * 0.33 + gx - eyeW / 2, ey = vcy + gy - eh / 2;
