@@ -4,11 +4,15 @@
   const ctx = canvas.getContext("2d");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let mode = "idle", level = 0, open = 0, energy = 0, nextBlink = 2000, look = { x: 0, y: 0 }, gaze = { x: 0, y: 0 };
+  let movedAt = -1e9, tappedAt = -1e9;
 
   window.novaFace = { setMode: m => { mode = m; }, setLevel: v => { level = v; } };
   addEventListener("pointermove", e => {
+    movedAt = performance.now();
     look = { x: (e.clientX / innerWidth - 0.5) * 2, y: (e.clientY / innerHeight - 0.5) * 2 };
   });
+
+  canvas.addEventListener("pointerdown", () => { tappedAt = performance.now(); });
 
   const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   function rgb(c) {
@@ -47,8 +51,14 @@
     const target = { idle: 0.2, listening: 0.6, thinking: 0.4, speaking: 0.8 }[mode] ?? 0.2;
     energy = ease(energy, target, 0.06);
     open = ease(open, mode === "speaking" ? level : 0, 0.35);
-    gaze.x = ease(gaze.x, look.x, 0.08);
-    gaze.y = ease(gaze.y, look.y, 0.08);
+    // Look around on its own when the pointer has been still for a while.
+    const aim = now - movedAt > 4000 ? { x: Math.sin(t * 0.7) * 0.9, y: Math.sin(t * 0.43) * 0.5 } : look;
+    gaze.x = ease(gaze.x, aim.x, 0.08);
+    gaze.y = ease(gaze.y, aim.y, 0.08);
+    // A tap makes it jump and wiggle for under a second.
+    const tap = calm.matches ? 1 : Math.min(1, (now - tappedAt) / 800);
+    const hop = Math.sin(tap * Math.PI);
+    const wiggle = Math.sin(tap * Math.PI * 6) * (1 - tap) * 0.12;
 
     const thinking = mode === "thinking", listening = mode === "listening", speaking = mode === "speaking";
     const float = Math.sin(t * 1.5) * 5;
@@ -89,8 +99,8 @@
 
     // Everything below is drawn around the head's centre, with a slight tilt toward the pointer.
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(thinking ? Math.sin(t * 1.6) * 0.03 : gaze.x * 0.035);
+    ctx.translate(cx, cy - hop * r * 0.18);
+    ctx.rotate((thinking ? Math.sin(t * 1.6) * 0.03 : gaze.x * 0.035) + wiggle);
 
     // Antenna.
     ctx.strokeStyle = "#2a2c38";
@@ -108,6 +118,22 @@
     ctx.arc(0, -r * 1.07, r * 0.075, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
+
+    // Radio waves from the antenna: faster while talking or listening.
+    if (!calm.matches) {
+      ctx.strokeStyle = led;
+      ctx.lineWidth = Math.max(1.5, r * 0.018);
+      for (let i = 0; i < 3; i++) {
+        const p = (t * (speaking || listening ? 1.1 : 0.45) + i / 3) % 1;
+        ctx.globalAlpha = (1 - p) * (0.35 + energy * 0.5);
+        for (const angle of [0, Math.PI]) {
+          ctx.beginPath();
+          ctx.arc(0, -r * 1.07, r * (0.14 + p * 0.42), angle - 0.6, angle + 0.6);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
 
     // Ear pods.
     for (const side of [-1, 1]) {
