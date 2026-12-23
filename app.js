@@ -257,6 +257,7 @@ function listen() {
   r.onresult = e => {
     let interim = "";
     micErrors = 0;
+    window.novaFace?.heard();
     for (let i = e.resultIndex; i < e.results.length; i++) {
       if (e.results[i].isFinal) heard += e.results[i][0].transcript;
       else interim += e.results[i][0].transcript;
