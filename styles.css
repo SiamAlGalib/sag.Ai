@@ -31,9 +31,10 @@ main{flex:1;min-height:0;display:flex;justify-content:center;gap:24px;padding:0 
 .controls{display:flex;align-items:center;justify-content:center;gap:22px}
 .mic{width:82px;height:82px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;transition:transform .15s}
 .mic:active{transform:scale(.94)}
-.mic svg{width:32px;height:32px}
-.mic .i-stop,.mic.active .i-mic{display:none}
-.mic.active .i-stop{display:block}
+.mic svg{width:38px;height:38px;stroke-width:2.2}
+.mic.active path{transform-box:fill-box;transform-origin:center;animation:bounce .8s ease-in-out infinite}
+.mic.active path:nth-child(even){animation-delay:-.4s}
+@keyframes bounce{50%{transform:scaleY(.45)}}
 .note{font-size:13px;color:var(--muted);margin:12px 0 0}
 .pill-form{display:flex;gap:6px;padding:6px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
 .pill-form input{flex:1;min-width:0;border:0;background:transparent;padding:0 14px;outline:none}
@@ -98,8 +99,8 @@ a{color:var(--accent)}
 @keyframes blink{50%{opacity:.3}}
 .icon-btn,.starters button{background:color-mix(in srgb,var(--surface) 65%,transparent);transition:transform .15s,border-color .15s,background .15s}
 .icon-btn:hover,.starters button:hover{transform:translateY(-2px);border-color:var(--accent)}
-.mic{position:relative;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 10px 36px color-mix(in srgb,var(--accent) 55%,transparent)}
-.mic::before,.mic::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);opacity:0;pointer-events:none}
+.mic{position:relative;background:var(--text);color:var(--bg);box-shadow:0 8px 24px color-mix(in srgb,var(--text) 25%,transparent)}
+.mic::before,.mic::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--text);opacity:0;pointer-events:none}
 .mic.active::before,.mic.active::after{animation:ripple 1.8s ease-out infinite}
 .mic.active::after{animation-delay:.9s}
 @keyframes ripple{from{opacity:.8}to{opacity:0;transform:scale(1.7)}}
