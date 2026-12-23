@@ -4,7 +4,7 @@ Voice-first AI companion interface with a secure serverless chat endpoint.
 
 ## Features
 
-- Animated companion face that blinks, listens, thinks and talks.
+- Animated sound wave that moves while listening, thinking and talking.
 - Chat panel (side by side on desktop, slide-up on phones) with replay and retry.
 - Hands-free mode: the microphone reopens after each reply.
 - Settings: name, three looks, voice, speed, input language, editable memory, chat download.
